@@ -1,4 +1,28 @@
-# FocusBand 学习工作台
+# FocusLink 智学环 · FocusBand 原型
+
+**A 负责传感器与信号处理，B 负责开发板、屏幕与集成，C 负责网页、通信和学习管理。** 当前仓库包含网页版与 BLE 活动检测原型，三人方案中的 WiFi 热点、外接传感器和手环界面还未在此版本实现。
+
+## A 的进度与交接
+
+| 工作 | 当前结果 | 下一步 |
+| --- | --- | --- |
+| [光学模块 #4](https://github.com/jiboren/FocusBand/issues/4) | 待确认 MAX30100 / MAX30102 实物型号和 MAX30105 模块规格 | A 与 B 确认总线分配，分路读原始值，验证移开与恢复 |
+| [心电与 HRV #5](https://github.com/jiboren/FocusBand/issues/5) | AD8232 采集、滤波、R 峰和 RMSSD 尚未实现 | A 先用合成波形做测试，拿到板后再测采样连续性 |
+| [手腕活动 #1](https://github.com/jiboren/FocusBand/issues/1) | 已写 QMI8658 采样、活动判断和 BLE 上报，网页模拟通过 | B 先编译烧录，A 复核静置和走动统计 |
+
+**共用一块板的顺序**　B 验证烧录和屏幕 → A 测光学模块 → C 测热点通信 → A 测心电采样 → B 集成。等待期间，B、C 可使用明确标注的模拟数据。
+
+**拟交接给 B、C 的字段，待三方确认**
+
+| 数据 | 字段 | 有效位 |
+| --- | --- | --- |
+| 心电原值、心电心率（bpm）、RMSSD（ms） | `ecg`、`heartRate`、`hrv` | `ecgValid`、`heartRateValid`、`hrvValid` |
+| 光学脉率（bpm）、血氧估算（%） | `pulseRate`、`spo2` | `ppgValid`、`spo2Valid` |
+| 相对光学读数、腕部活动 | `environment`、`moving` | `environmentValid`、`motionValid` |
+
+建议无效数据在 JSON 中发 `null`，页面显示“—”。波形另带序号、时间戳和缺样标志，屏幕与网页各自读取。以上字段尚未接入当前 BLE 协议。公开 Issue 只放去标识的测试摘要，记录工况、预期、实际、异常及修复。
+
+## 当前可运行的原型
 
 记录学习进度，在休息结束后提示从哪里继续。网页可以独立演练，也可以连接 ESP32-S3 腕带获取手腕活动数据。
 
@@ -10,9 +34,9 @@
 
 | 任务 | 当前状态 | 验收结果应包含 |
 | --- | --- | --- |
-| [#1 硬件编译与传感器采样](https://github.com/jiboren/FocusBand/issues/1) | 待认领 | 编译结果、串口日志、静置和走动各 30 秒的统计 |
-| [#2 前端异常数据测试](https://github.com/jiboren/FocusBand/issues/2) | 待认领 | 未知数据、超时、断开和重连的自动化测试 |
-| [#3 真机联调](https://github.com/jiboren/FocusBand/issues/3) | 等待 #1 烧录 | 串口指令、任务恢复提示和导出记录相互吻合 |
+| [#1 硬件编译与传感器采样](https://github.com/jiboren/FocusBand/issues/1) | B 烧录，A 验证 | 编译结果、串口日志、静置和走动各 30 秒的统计 |
+| [#2 前端异常数据测试](https://github.com/jiboren/FocusBand/issues/2) | C 负责 | 未知数据、超时、断开和重连的自动化测试 |
+| [#3 真机联调](https://github.com/jiboren/FocusBand/issues/3) | B、C 等待 #1 烧录 | 串口指令、任务恢复提示和导出记录相互吻合 |
 
 ## 本地运行
 

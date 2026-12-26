@@ -35,6 +35,7 @@
 #include <SPI.h>
 #include <Wire.h>
 #include "Debug.h"
+#include "BoardConfig.h"
 /**
  * data
  **/
@@ -53,21 +54,21 @@
  * GPIOI config
  **/
 
-#define LCD_DC_PIN      (8)
-#define LCD_CS_PIN      (9)
-#define LCD_CLK_PIN     (10)
-#define LCD_MOSI_PIN    (11)
-#define LCD_MISO_PIN    (12)
-#define LCD_RST_PIN     (14)
-#define LCD_BL_PIN      (2)
+#define LCD_DC_PIN      BOARD_LCD_DC
+#define LCD_CS_PIN      BOARD_LCD_CS
+#define LCD_CLK_PIN     BOARD_LCD_CLK
+#define LCD_MOSI_PIN    BOARD_LCD_MOSI
+#define LCD_MISO_PIN    BOARD_LCD_MISO
+#define LCD_RST_PIN     BOARD_LCD_RST
+#define LCD_BL_PIN      BOARD_LCD_BL
 
-#define DEV_SDA_PIN     (6)
-#define DEV_SCL_PIN     (7)
+#define DEV_SDA_PIN     BOARD_TOUCH_SDA
+#define DEV_SCL_PIN     BOARD_TOUCH_SCL
 
-#define Touch_INT_PIN   (5)
-#define Touch_RST_PIN   (13)
+#define Touch_INT_PIN   BOARD_TOUCH_IRQ
+#define Touch_RST_PIN   BOARD_TOUCH_RST
 
-#define BAT_ADC_PIN     (1)
+#define BAT_ADC_PIN     BOARD_BAT_ADC_PIN
 // #define BAR_CHANNEL     (A3)
 
 /*------------------------------------------------------------------------------------------------------*/

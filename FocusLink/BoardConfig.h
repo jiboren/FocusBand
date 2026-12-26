@@ -18,10 +18,8 @@
  *       GPIO15    : AD8232 OUTPUT（当前 A 的 SensorCheck 用 ADC2）
  *       GPIO16    : AD8232 LO+
  *
- * WiFi 与 ESP32-S3 ADC2 有冲突风险，最终方案建议把 AD8232 OUTPUT 改接
- * ADS1115（I2C 0x48，挂在任一传感器总线），不要长期依赖 ADC2。
- * 当前 integration 版本先保持 A 现有传感器代码，ECG/环境通过下面的
- * FOCUSLINK_ENABLE_* 开关控制；等 A 完成 ADS1115 改动后再打开 ECG。
+ * 心电默认关闭。现有 A 驱动直读 GPIO15，尚未接入 ADS1115。
+ * 仅在实验室用模拟信号源对照 Wi-Fi 开关测试 ADC2，详见 WIRING.md。
  *
  * 引脚占用：
  *   GPIO15/16 : AD8232 OUTPUT / LO+
@@ -59,8 +57,11 @@
 #define BOARD_ADS1115_ADDR     0x48
 #define BOARD_ADS1115_ECG_CH   0      // 单端 A0，计划中
 
-// 当前 A 的传感器代码尚未切到 ADS1115；先启用绿板光学和腕部活动。
-// 等 A 完成 ADS1115 ECG 后再把 FOCUSLINK_ENABLE_ECG 改为 1。
+// Keep the two MAX modules on different buses. No external ADC is required
+// for the default PPG + IMU test. Use Wi-Fi off only for the comparison run.
+#ifndef FOCUSLINK_ENABLE_WIFI
+#define FOCUSLINK_ENABLE_WIFI 1
+#endif
 #ifndef FOCUSLINK_ENABLE_PPG
 #define FOCUSLINK_ENABLE_PPG 1
 #endif

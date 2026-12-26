@@ -5,6 +5,7 @@
 #include "Motion.h"
 #include "MaxBus.h"
 #include <driver/adc.h>
+#include <esp_idf_version.h>
 #include <soc/adc_channel.h>
 
 namespace {
@@ -113,7 +114,13 @@ bool initSensors(const SensorOptions &options) {
   if (config.ecg) {
     pinMode(kLoPlus, INPUT_PULLUP);
     if (config.useLoMinus) pinMode(kLoMinus, INPUT_PULLUP);
-    if (adc2_config_channel_atten(ADC2_CHANNEL_4, ADC_ATTEN_DB_11) != ESP_OK)
+    // ESP-IDF 4.4.7 renamed the same ADC attenuation setting (enum value 3).
+#if ESP_IDF_VERSION >= ESP_IDF_VERSION_VAL(4, 4, 7)
+    constexpr auto atten = ADC_ATTEN_DB_12;
+#else
+    constexpr auto atten = ADC_ATTEN_DB_11;
+#endif
+    if (adc2_config_channel_atten(ADC2_CHANNEL_4, atten) != ESP_OK)
       return false;
   }
   if (config.ppg && !focuslink::GreenBus().begin()) return false;

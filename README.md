@@ -2,17 +2,17 @@
 
 **通信方案**　ESP32-S3 创建 Wi-Fi 热点并提供网页。电脑连入热点后，在浏览器打开手环 IP 地址，通过 HTTP 交换 JSON 数据。手环独立计时，网页断开后不影响手环运行，重连时以手环状态为准。
 
-**当前进度**　已验证本地网页的演练和计时。热点、HTTP 接口、真实传感器联调和触摸屏双向同步仍待开发验证。仓库中的本地网页不能直接连接手环。
+**当前进度**　B 在原版固件上验证了热点、HTTP 首页、`/state` 和板载 IMU。修复清屏越界后的版本已通过电脑测试与编译，尚未烧录。见 [整合版验证记录与三人待办](FocusLink/INTEGRATION.md)。联调请从手环 IP 访问板上网页，本地演练页用于离线测试。
 
 ## 三人分工与交付清单
 
-下表是计划中的 `FocusLink/` 工程结构。B 维护唯一的 `setup()` 和 `loop()`，各模块独立测试后再合并。
+三人共用 [FocusLink/](FocusLink/) 主工程。B 维护唯一的 `setup()` 和 `loop()`。
 
 | 成员 | 负责文件 | 首要任务 |
 | --- | --- | --- |
-| A · 传感器与信号处理 | `Sensors.h/.cpp` | 实现 `initSensors()`、`updateSensors()`，输出数据及有效位 |
-| B · 板卡、屏幕与集成 | `FocusLink.ino`、`BoardConfig.h`、`DisplayUI.h/.cpp` | 确认烧录、屏幕、触摸和引脚，集成 A、C 的模块 |
-| C · 网页、通信与学习管理 | `Communication.h/.cpp`、`StudyManager.h/.cpp`、`WebPage.h`、`DataTypes.h` | 先与 A、B 确认共享字段，再实现[热点与 HTTP 接口 #2](https://github.com/jiboren/FocusBand/issues/2) |
+| A · 传感器与信号处理 | `Sensors.h/.cpp` | 实测板载活动和绿板光学，分开核对紫板、红板 |
+| B · 板卡、屏幕与集成 | `FocusLink.ino`、`BoardConfig.h`、`DisplayUI.h/.cpp` | 裸主板复测六页显示、触摸、休息与计时 |
+| C · 网页、通信与学习管理 | `Communication.h/.cpp`、`StudyManager.h/.cpp`、`WebPage.h`、`DataTypes.h` | 复测[热点与 HTTP 接口 #2](https://github.com/jiboren/FocusBand/issues/2)，与 B 核对断线重连和报告 |
 
 ### [B、C 联调验收 #3](https://github.com/jiboren/FocusBand/issues/3)
 
@@ -29,19 +29,19 @@
 | --- | --- | --- |
 | [光学模块 #4](https://github.com/jiboren/FocusBand/issues/4) | 双总线驱动、FIFO 与光学算法已写，合成与模拟总线测试通过 | 核实 3.3 V 兼容性、芯片 ID、移开恢复时间和光学基线 |
 | [心电与 HRV #5](https://github.com/jiboren/FocusBand/issues/5) | ADC2 单次采样、滤波、R 峰、RMSSD 与波形缓存已写，合成测试通过 | 用心电信号源验证采样连续性，对比 Wi-Fi 关闭和开启工况 |
-| [手腕活动 #1](https://github.com/jiboren/FocusBand/issues/1) | QMI8658 已封装，可单测，模拟总线测试通过 | B 先编译烧录，A 复核静置和走动统计 |
+| [手腕活动 #1](https://github.com/jiboren/FocusBand/issues/1) | 模拟总线测试通过，B 原版实测 `motionValid=true` | A 复核静置和走动统计 |
 
-**共用一块板的顺序**　B 验证烧录和屏幕 → A 测光学模块 → C 测热点通信 → A 测心电采样 → B 集成。等待期间，B、C 可使用明确标注的模拟数据。
+**共用一块板的顺序**　B 和 C 先用裸主板联调显示、网页与计时，A 再单接绿板。红板先断电检查，后续用 ECG 模拟器做台架测试。
 
 **A 提供的 SensorSnapshot 字段，B、C 可直接引用**
 
 | 数据 | 字段 | 有效位 |
 | --- | --- | --- |
 | 心电原值、心电心率（bpm）、RMSSD（ms） | `ecg`、`heartRate`、`hrv` | `ecgValid`、`heartRateValid`、`hrvValid` |
-| 光学脉率（bpm）、血氧估算（%） | `pulseRate`、`spo2` | `ppgValid`、`spo2Valid` |
+| 光学脉率（bpm）、血氧估算（%） | `pulseRate`、`spo2` | `pulseValid`、`spo2Valid` |
 | 相对光学读数、腕部活动 | `environment`、`moving` | `environmentValid`、`motionValid` |
 
-建议无效数据在 JSON 中发 `null`，页面显示“—”。波形另带序号、时间戳和缺样标志，屏幕与网页各自读取。这些字段尚待 C 写入共享结构和 HTTP 接口。公开 Issue 只放去标识的测试摘要，记录工况、预期、实际、异常及修复。
+`ppgValid` 标记光学信号是否有效，脉率和血氧估算各有独立有效位。无效指标在 JSON 中为 `null`。波形另带序号、时间戳和缺样标志，屏幕与网页各自读取。公开 Issue 只放去标识的测试摘要，记录工况、预期、实际、异常及修复。
 
 ## 可独立运行的测试
 

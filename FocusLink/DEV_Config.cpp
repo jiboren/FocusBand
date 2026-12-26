@@ -53,7 +53,8 @@ void DEV_SPI_WriteByte(uint8_t Value)
 
 void DEV_SPI_Write_nByte(uint8_t pData[], uint32_t Len)
 {
-     vspi->transfer(pData, Len);
+    // transfer(buf, n) also writes MISO bytes over the framebuffer.
+    vspi->writeBytes(pData, Len);
 }
 
 /**
@@ -197,7 +198,6 @@ void DEV_GPIO_Init(void)
     DEV_GPIO_Mode(LCD_DC_PIN, 1);
     DEV_GPIO_Mode(LCD_CS_PIN, 1);
     DEV_GPIO_Mode(LCD_BL_PIN, 1);
-    DEV_GPIO_Mode(Touch_RST_PIN, 1);
     //ADC
 //    DEV_GPIO_Mode(BAT_ADC_PIN,0);
     // analogReadResolution(12);
@@ -226,10 +226,7 @@ uint8_t DEV_Module_Init(void)
     pinMode(vspi->pinSS(), OUTPUT); //VSPI SS
     vspi->beginTransaction(SPISettings(80000000, MSBFIRST, SPI_MODE0));
     
-    // I2C Config
-    Wire.setPins(DEV_SDA_PIN, DEV_SCL_PIN);
-    Wire.setClock(400000);
-    Wire.begin();
+    // CST816S::begin owns Wire for both the touchscreen and QMI8658.
     printf("DEV_Module_Init OK \r\n");
     return 0;
 }

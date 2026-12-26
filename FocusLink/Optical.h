@@ -125,8 +125,7 @@ class Ppg {
       if (rate < 39 || rate > 205) return;
       pulseRate = rate;
       ppgValid = pulseValid = true;
-      // Teaching approximation only. The Measurement, Instrumentation and
-      // Sensors Handbook, eq. 78.13. Do not clamp invalid ratios into range.
+      // Uncalibrated classroom approximation. Do not clamp invalid ratios.
       const float estimate = 110.0f - 25.0f * ar / ai;
       if (estimate >= 70 && estimate <= 100) {
         spo2 = estimate;

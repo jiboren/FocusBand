@@ -23,15 +23,17 @@
 
 ## A 的进度与交接
 
+**上板前先看 [Rev3 接线核对单](FocusLink/WIRING.md)**。A 的 [接口定义](FocusLink/Sensors.h)、[采集程序](FocusLink/Sensors.cpp) 和 [B、C 集成示例](FocusLink/SENSORS.md) 已入库。用 `python tools/sensors.py sketch` 生成独立串口自检工程，默认只测绿板。五组电脑测试与 ESP32-S3 交叉编译、链接通过，尚未烧录或实测。
+
 | 工作 | 当前结果 | 下一步 |
 | --- | --- | --- |
-| [光学模块 #4](https://github.com/jiboren/FocusBand/issues/4) | 待确认 MAX30100 / MAX30102 实物型号和 MAX30105 模块规格 | A 与 B 确认总线分配，分路读原始值，验证移开与恢复 |
-| [心电与 HRV #5](https://github.com/jiboren/FocusBand/issues/5) | 主分支尚无完整心电采集与验证结果 | A 先用合成波形做测试，拿到板后再测采样连续性 |
-| [手腕活动 #1](https://github.com/jiboren/FocusBand/issues/1) | 已保留 QMI8658 串口测试示例，未上板验证 | B 先编译烧录，A 复核静置和走动统计 |
+| [光学模块 #4](https://github.com/jiboren/FocusBand/issues/4) | 双总线驱动、FIFO 与光学算法已写，合成与模拟总线测试通过 | 核实 3.3 V 兼容性、芯片 ID、移开恢复时间和光学基线 |
+| [心电与 HRV #5](https://github.com/jiboren/FocusBand/issues/5) | ADC2 单次采样、滤波、R 峰、RMSSD 与波形缓存已写，合成测试通过 | 用心电信号源验证采样连续性，对比 Wi-Fi 关闭和开启工况 |
+| [手腕活动 #1](https://github.com/jiboren/FocusBand/issues/1) | QMI8658 已封装，可单测，模拟总线测试通过 | B 先编译烧录，A 复核静置和走动统计 |
 
 **共用一块板的顺序**　B 验证烧录和屏幕 → A 测光学模块 → C 测热点通信 → A 测心电采样 → B 集成。等待期间，B、C 可使用明确标注的模拟数据。
 
-**拟交接给 B、C 的字段，待三方确认**
+**A 提供的 SensorSnapshot 字段，B、C 可直接引用**
 
 | 数据 | 字段 | 有效位 |
 | --- | --- | --- |

@@ -11,7 +11,7 @@ h2{font-size:17px;margin:0}button,input,select{font:inherit;padding:10px 14px;bo
 button.primary{background:#aff493;color:#123b31;border-color:transparent;min-width:124px}.tools{justify-content:center;gap:9px}
 .hero{background:#103c37;color:#eef9f1;border:0;text-align:center}.hero small{color:#bbd8cc}.hero input,.hero select{background:#23504a;color:white;border-color:#38645e}.hero .row{margin-bottom:10px}
 #clock{font:600 clamp(46px,6vw,76px) Arial;letter-spacing:-2px;font-variant-numeric:tabular-nums}
-#arc{display:grid;place-items:center;width:264px;height:264px;margin:22px auto;border-radius:100%;background:conic-gradient(#b6fa91 var(--p,0%),#33615a 0)}
+#arc{display:grid;place-items:center;width:264px;height:264px;margin:22px auto;border-radius:100%;background:conic-gradient(var(--ring,#b6fa91) var(--p,0%),#33615a 0)}
 #arc>div{background:#103c37;width:248px;height:248px;border-radius:100%;display:flex;flex-direction:column;align-items:center;justify-content:center}
 #clock{font-size:52px}#caption{font-size:14px;color:#b8d5c9}#mode{color:#ccf5ae;font-weight:bold}
 #notice{margin:14px 0 0;color:#ccdfd5;font-size:14px}.metrics{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0}.metric{background:#f3f6f2;padding:13px;border-radius:14px}.metric b{font:bold 29px Arial;display:block;margin-top:6px}
@@ -29,6 +29,15 @@ svg{display:block;width:100%;height:86px;margin-top:12px;background:repeating-li
 #contact{padding:8px 12px;background:#eff7f5;border-radius:10px}
 #adaptive{color:#ffda79;display:block;margin-top:10px}
 @media(max-width:600px){.row{flex-wrap:wrap}#stats{grid-template-columns:repeat(2,minmax(0,1fr))}select,input,button{max-width:100%}#task{flex-basis:100%}section{padding:15px}}
+#arc[data-rest=yes]>div{animation:breathe 8s ease-in-out infinite}
+@keyframes breathe{0%,100%{transform:scale(.92)}50%{transform:scale(1)}}
+@media(prefers-reduced-motion:reduce){#arc[data-rest=yes]>div{animation:none}}
+#ecgReadout{font-size:13px;color:#42635f}
+#band .tools{flex-wrap:wrap}
+#stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(104px,1fr))}
+#stats>div{padding:12px;border-radius:12px;background:#f1f6f3;font-size:13px;color:#47675d}
+#stats b{color:#183d36;margin-top:5px;font-variant-numeric:tabular-nums}
+#insights button{font-size:13px;padding:7px 12px}
 </style>
 <main>
 <header><div class="logo"><span></span>FocusLink　<small>智学环</small></div><div><small id="battery"></small><span id="net" class="pill">正在连接…</span></div></header>
@@ -57,18 +66,18 @@ svg{display:block;width:100%;height:86px;margin-top:12px;background:repeating-li
 <div class="row" id="ecgTitle"><h2>心电波形</h2><small>ADC 原值 · 最近 500 点</small></div>
 <svg id="signalPlot" role="img" aria-label="心电原值曲线" viewBox="0 0 500 100" preserveAspectRatio="none"><path id="wavePath" stroke="#087e77" stroke-width="1.6" vector-effect="non-scaling-stroke" fill="none"/></svg>
 <small id="waveStatus">等待采样</small>
-<div id="quality"></div><p id="contact"></p>
+<div id="quality"></div><div id="ecgReadout"></div><p id="contact"></p>
 <div class="row"><h2>相对光学变化</h2><small id="range"></small></div>
 <svg id="optPlot" viewBox="0 0 360 60" preserveAspectRatio="none" aria-label="相对光学变化百分比"><path id="opt" stroke="#3878ba" stroke-width="2" fill="none"/></svg>
 <div id="band" hidden><div class="row"><b>模拟手环</b><small>点击下方按钮测试反向控制</small></div>
-<div class="tools" style="margin-top:9px"><button id="bandKey">手环开始</button><button id="jump">快进 20 秒</button><button id="lost">模拟断线</button><button id="missing">模拟无信号</button></div></div>
+<div class="tools" style="margin-top:9px"><button id="bandKey">手环开始</button><button id="jump">快进 20 秒</button><button id="lost">模拟断线</button><button id="movement">活动 · 自动</button><button id="missing">模拟无信号</button></div></div>
 </section></div>
-<section class="bottom"><div class="row"><h2 id="report">本次记录</h2><small id="sync"></small><button id="save">导出学习记录</button></div><div id="bar"><div id="fill"></div></div><div class="row"><small id="progress"></small><small id="suggest"></small></div><div id="stats"><div>最长连续专注<b id="longest">00:00</b></div>
+<section class="bottom"><div class="row"><h2 id="report">本次记录</h2><small id="sync"></small><div class="tools"><button id="csv">导出趋势 CSV</button><button id="save">导出学习记录</button></div></div><div id="bar"><div id="fill"></div></div><div class="row"><small id="progress"></small><small id="suggest"></small></div><div id="stats"><div>最长连续专注<b id="longest">00:00</b></div>
 <div>累计专注<b id="study">00:00</b></div><div>累计休息<b id="breaks">00:00</b></div><div>完成休息<b id="times">0 次</b></div><div>推迟提醒<b id="skips">0 次</b></div></div>
 <div id="insights"><div class="row"><h2>学习节奏</h2><small>绿色 · 学习　蓝色 · 休息　空白 · 未观测</small></div>
 <svg viewBox="0 0 360 60" preserveAspectRatio="none" aria-label="每个时段内学习和休息时长占比"><path id="workLine" fill="#14856b"/><path id="restLine" fill="#508cd1"/></svg>
-<small id="span"></small><p id="averages"></p><p id="motion"></p><div id="coach"></div>
-<p>计时来自手环或本机演练。趋势、均值与活动仅统计本页在线观测时段，刷新后重新统计。腕部活动不代表步数，生理趋势仅供参考。</p></div></section>
+<small id="span"></small><p id="averages"></p><p id="motion"></p><div id="coach"></div><p id="retention"></p><button id="forget">清除网页统计</button>
+<p>计时来自手环或本机演练。趋势、均值与活动仅统计本页在线观测时段，同一标签页刷新可恢复已保存的设备汇总。腕部活动不代表步数，生理趋势仅供参考。</p></div></section>
 <footer id="note"></footer>
 </main>
 <script>
@@ -115,7 +124,9 @@ async function collect(){
   if(!r.ok)throw Error();
   const d=await r.json();
   if(epoch!==linkEpoch||!online)return;
-  if(!Number.isInteger(d.after)||!Array.isArray(d.samples))throw Error();
+  if(!Number.isInteger(d.after)||d.after<0||!Array.isArray(d.samples)||d.samples.length>256||
+     d.samples.some(p=>!Array.isArray(p)||p.length<4||!Number.isInteger(p[0])||!Number.isInteger(p[1])||
+     (p[2]!==null&&!Number.isFinite(p[2]))))throw Error();
   if(waveDemo!==!!d.demo)clearWave();
   waveDemo=!!d.demo;cursor=d.after;
   if(d.samples.length){received=performance.now();plot(d.samples,d.lost)}
@@ -129,9 +140,15 @@ function sound(){
  const o=audio.createOscillator(),g=audio.createGain();o.frequency.value=660;g.gain.value=.09;
  g.gain.exponentialRampToValueAtTime(.001,audio.currentTime+.45);o.connect(g);g.connect(audio.destination);o.start();o.stop(audio.currentTime+.5);
 }
+let movement=0,skipped=0;
+$('movement').onclick=()=>{
+ movement=(movement+1)%3;
+ $('movement').textContent=['活动 · 自动','活动 · 静止','活动 · 走动'][movement];
+ return sync()
+};
 function mock(cmd,band){
  let now=performance.now(),dt=now-last;last=now;
- if(cmd==='jump'){dt+=20000;cmd=''}
+ if(cmd==='jump'){skipped=20000;dt+=skipped;cmd=''}
  if([1,3].includes(s.mode)){s.ms+=dt;s.since+=dt;snooze=Math.max(0,snooze-dt)}
  if(s.mode===4){
    const piece=Math.min(dt,s.remaining);s.restMs+=piece;s.remaining-=piece;s.restRemainingSec=Math.ceil(s.remaining/1000);
@@ -139,6 +156,7 @@ function mock(cmd,band){
  }
  if(s.mode===1 && s.since>=s.goal&&!snooze){s.mode=3;s.from='timer';s.rev++}
  if(cmd){
+  if(cmd==='reset'){movement=0;$('movement').textContent='活动 · 自动'}
   if(cmd==='reset') Object.assign(s,{totalTargetSec:60,longestFocusSec:0,goal:20000,restTargetSec:10,mode:0,ms:0,restMs:0,since:0,rests:0,skips:0});
   if(cmd==='start'){if(s.mode===4)s.since=0;s.mode=1}
   if(cmd==='pause')s.mode=2;
@@ -152,12 +170,47 @@ function mock(cmd,band){
  s.snoozeRemainingSec=Math.ceil(snooze/1000);s.level=s.mode===3?(s.skips>=2?2:1):0;
  s.longestFocusSec=Math.max(s.longestFocusSec,Math.floor(s.since/1000));
  s.bpm=Math.round(74+5*Math.sin(now/2200)+2*Math.sin(now/510));s.spo2=98;s.hrv=Math.round(41+5*Math.sin(now/2700));s.env=Math.round(10*Math.sin(now/2000));s.pulseRate=s.bpm+1;s.moving=Math.floor(now/9000)%2===1;
+ if(movement)s.moving=movement===2;
  if(missing)for(const id of ['bpm','pulseRate','spo2','hrv','env','moving'])s[id]=null;
 }
 function fresh(){
  return {low:0,run:0,active:0,observed:0,restSeen:0,bins:[],opt:[],samples:[],hr:0,pulse:0,nh:0,np:0,at:-Infinity}
 }
 let log=fresh(),prev=null;
+const cacheKey='focuslink.stats.v1';
+let restored=false,storageOK=true,lastWrite=-Infinity;
+function restore(d){
+ if(demo||d.demo||d.mode===0)return;
+ try{
+  const x=JSON.parse(sessionStorage.getItem(cacheKey));
+  if(!x||x.boot!==d.boot||x.session!==d.session||x.rev>d.rev||x.ms>d.ms||x.restMs>d.restMs||
+     x.rests>d.rests||x.skips>d.skips||x.goal!==d.goal||!Array.isArray(x.bins))return;
+  const keys=['hr','pulse','nh','np','low','observed','active','restSeen'];
+  const valid=n=>Number.isFinite(n)&&n>=0;
+  if(!keys.every(k=>valid(x[k]))||x.bins.length>20000||
+    x.bins.some(b=>b!==null&&(!valid(b.w)||!valid(b.r))))return;
+  for(const k of keys)log[k]=x[k];
+  log.bins=x.bins;restored=true
+ }catch{storageOK=false}
+}
+function persist(force=false){
+ if(demo||!online||!Number.isInteger(s.boot))return;
+ try{
+  if(s.demo||s.mode===0){sessionStorage.removeItem(cacheKey);return}
+  if(!force&&performance.now()-lastWrite<3000)return;
+  const {boot,session,rev,ms,restMs,rests,skips,goal}=s;
+  const {hr,pulse,nh,np,low,observed,active,restSeen,bins}=log;
+  sessionStorage.setItem(cacheKey,JSON.stringify({boot,session,rev,ms,restMs,rests,skips,goal,hr,pulse,nh,np,low,observed,active,restSeen,bins}));
+  lastWrite=performance.now();storageOK=true
+ }catch{storageOK=false}
+}
+if(typeof window!=='undefined')window.addEventListener('pagehide',()=>persist(true));
+$('forget').onclick=()=>{
+ if(typeof confirm==='function'&&!confirm('清除网页观测统计？手环计时和休息记录将保留。'))return;
+ log=fresh();prev=null;restored=false;points=[];clearWave();
+ try{sessionStorage.removeItem(cacheKey)}catch{storageOK=false}
+ render()
+};
 function analyse(){
  const now=performance.now(), focus=[1,3].includes(s.mode), a=log;
  const step=s.goal<=60000?5000:60000;
@@ -165,8 +218,8 @@ function analyse(){
  if(!online||dt>3000||dt<0){prev=null;a.run=0;a.opt=[];a.samples=[]}
  if(online&&prev){
   const w=s.ms-prev.ms,r=s.restMs-prev.restMs;
-  if(w>=0&&r>=0&&w+r<=dt+1500){
-   if(prev.focus&&focus&&prev.moving!=null&&s.moving!=null){
+  if(w>=0&&r>=0&&w+r<=dt+skipped+1500){
+   if(!skipped&&prev.focus&&focus&&prev.moving!=null&&s.moving!=null){
     a.observed+=w;
     if(!prev.moving&&!s.moving){a.low+=w;a.run+=w}
    }
@@ -185,7 +238,8 @@ function analyse(){
    }
   }else a.run=0
  }
- if(!focus||s.moving!==false)a.run=0;
+ if(skipped||!focus||s.moving!==false)a.run=0;
+ skipped=0;
  prev=online?{now,ms:s.ms,restMs:s.restMs,focus,rest:s.mode===4,moving:s.moving}:null;
  if(online&&now-a.at>=700){
   a.at=now;a.opt.push(s.env);a.opt=a.opt.slice(-60);
@@ -223,10 +277,16 @@ function analyse(){
  $('adaptive').textContent=prompt?'黄色 · 连续低活动 '+time(a.run)+'，建议活动手腕'+(rising?'，心率上升且 HRV 下降，仅作参考':''):'';
  $('coach').textContent=s.skips>=2?'已多次推迟，下轮可缩短专注间隔。':a.observed&&a.low/a.observed>.8?'观测期间腕部活动较少，休息时可适当活动。':a.active?'休息期间记录到腕部活动，保持规律休息。':'按计划休息，记录下一步任务。';
  $('contact').textContent=!online?'离线 · 暂停采集':demo||s.demo?(missing?'模拟无信号':'模拟读数'):s.ppgOnline===false?'光学模块离线，请检查连接':s.fingerPresent===false?'未检测到手指，请重新放置':s.pulseRate==null?'等待有效光学脉率，请保持稳定':'光学脉率有效';
+ $('ecgReadout').textContent=online&&!demo&&!s.demo&&s.ecgValid&&Number.isFinite(s.ecg)?'当前 ADC '+s.ecg:'';
  $('quality').textContent=!online?'—':demo||s.demo?'模拟心电':s.ecgEnabled===false?'心电未开启':(s.leadsOff?'电极脱落，请重新测量':s.ecgValid?'心电有效':'等待有效心电')+' · 采样 '+(s.ecgSamples??'—')+' · 漏采 '+(s.missedSamples??'—')+' · ADC 错误 '+(s.adcErrors??'—')+' · 最大间隔 '+(s.maxIntervalMs??'—')+' ms';
 }
 function render(){
- let m=s.mode;analyse();
+ let m=s.mode;analyse();persist(m===5&&previousMode!==5);
+ $('retention').textContent=demo||s.demo?'模拟统计仅保留在本页':!storageOK?'本地存储不可用，请及时导出':restored?'已恢复同一设备的汇总，离线时间留空':'仅在当前标签页暂存统计，不存储原始心电';
+ $('csv').disabled=!log.bins.some(b=>b);
+ $('save').disabled=!demo&&s.boot==null;
+  $('arc').style.setProperty('--ring',!online?'#97aaa8':m===4?'#83cfff':m===3&&s.level===2?'#ff948c':m===3||$('adaptive').textContent?'#ffda79':'#b6fa91');
+ $('arc').setAttribute('data-rest',online&&m===4?'yes':'no');
  if(online&&previousMode!==m&&(m===3||(previousMode===4&&m===1)))sound();
  if(online)previousMode=m;
  const target=s.totalTargetSec||60, pct=Math.floor(s.ms/(10*target));
@@ -261,19 +321,21 @@ function render(){
  $('label').textContent=!online?'数据不可用':(demo||s.demo)?'模拟数据':'设备数据';
  for(let id of ['bpm','hrv','spo2','env','pulseRate'])$(id).textContent=online?(s[id]??'—'):'—';
  $('activity').textContent=!online||s.moving==null?'—':s.moving?'活动中':'低活动';
+ $('movement').disabled=!online;
  $('missing').disabled=!online;$('missing').textContent=missing?'恢复信号':'模拟无信号';
  $('memoText').textContent=[1,4].includes(m)&&$('resume').value?'接下来 · '+$('resume').value:'';
- if(!online||s.bpm==null)points=[];
+ if(!online)points=[];
  if(!online){linkEpoch++;clearWave();points=[]}
  if(performance.now()-tPlot>=950){tPlot=performance.now();points.push(online?s.bpm:null);points=points.slice(-60)}
  let valid=points.filter(x=>x!=null),low=Math.min(65,...valid),high=Math.max(85,...valid);
  $('chart').setAttribute('d',points.map((v,i)=>v==null?'':(points[i-1]==null?'M':'L')+(i*6+3)+' '+(78-70*(v-low)/(high-low))).join(' '));
  $('source').textContent=!online?'已停止接收数据':s.bpm==null?'等待有效心率信号':'图表范围 '+low+' – '+high+' BPM';
- $('sync').textContent='最近操作 · '+({web:'电脑',band:'手环',timer:'计时提醒',boot:'初始化'}[s.from]||'设备')+'　#'+s.rev;
+ $('sync').textContent='最近操作 · '+({web:'电脑',band:'手环',timer:'计时提醒',boot:'初始化'}[s.from]||'设备')+'　#'+s.rev+(s.session==null?'':' · 第 '+s.session+' 轮');
  $('report').textContent=m===5?'学习报告 · '+$('task').value:'本次记录';
  $('study').textContent=time(s.ms);$('breaks').textContent=time(s.restMs);$('times').textContent=s.rests+' 次';$('skips').textContent=s.skips+' 次';
 }
 async function sync(cmd='',band=false,settings={}){
+ if(cmd&&!online)return;
  if(busy){
   if(cmd&&!pending&&!posting){
    pending=true;const rev=s.rev,boot=s.boot;
@@ -286,18 +348,27 @@ async function sync(cmd='',band=false,settings={}){
  if(cmd&&pending)return;
  posting=!!cmd;
  const task=$('task').value,memo=$('resume').value;
+ const sendText=dirty&&(cmd==='save'||cmd==='start');
  busy=true;
  try{
   if(demo){mock(cmd,band);if(settings.focusSec)Object.assign(s,{goal:settings.focusSec*1000,restTargetSec:settings.restSec,totalTargetSec:settings.totalSec});online=!away;if(away){busy=false;return}}
   else {
    const ac=new AbortController(),timer=setTimeout(()=>ac.abort(),2400);
    try{
-    const r=await fetch(cmd?(cmd==='save'?'/settings':'/control'):'/state',{cache:'no-store',signal:ac.signal,...(cmd?{method:'POST',body:new URLSearchParams({cmd,task,memo,rev:s.rev,boot:s.boot,...settings})}:{})});
-    if(r.status===400||r.status===409){warning='状态有变化，请核对后重试';render();return}
+    const r=await fetch(cmd?(cmd==='save'?'/settings':'/control'):'/state',{cache:'no-store',signal:ac.signal,...(cmd?{method:'POST',body:new URLSearchParams({cmd,...(sendText?{task,memo}:{}),rev:s.rev,boot:s.boot,...(s.session==null?{}:{session:s.session}),...settings})}:{})});
+    if(r.status===409){warning='状态有变化，请核对后重试';render();setTimeout(()=>sync(),0);return}
+    if(r.status===400){warning='请核对操作、设置和文本长度';render();return}
     if(!r.ok)throw Error();
     const data=await r.json();if(!Number.isInteger(data.mode)||data.mode<0||data.mode>5)throw Error();
     if(!['ms','restMs','goal','since','rests','skips','rev'].every(k=>Number.isFinite(data[k])&&data[k]>=0)||!data.goal)throw Error();
-    if(data.boot!==s.boot||data.rev<s.rev||data.ms<s.ms){log=fresh();prev=null;cursor=0;points=[];linkEpoch++;clearWave()}
+    if(data.ms>4294967295||data.restMs>4294967295||!Number.isInteger(data.boot)||!Number.isInteger(data.rev))throw Error();
+    const uint=v=>Number.isInteger(v)&&v>=0&&v<=4294967295;
+    if(!uint(data.boot)||!uint(data.rev)||('session' in data&&!uint(data.session))||
+       data.goal<5000||data.goal>86400000||data.since>data.ms||typeof data.demo!=='boolean'||
+       typeof data.task!=='string'||typeof data.memo!=='string')throw Error();
+    const changed=data.boot!==s.boot||data.session!==s.session||data.demo!==s.demo;
+    if(!changed&&data.rev<s.rev)throw Error();
+    if(changed||data.ms<s.ms||data.restMs<s.restMs||(data.mode===0&&s.mode!==0)){log=fresh();prev=null;restored=false;lastWrite=-Infinity;cursor=0;points=[];linkEpoch++;clearWave()}
     for(const [key,flag] of Object.entries({heartRate:'heartRateValid',pulseRate:'pulseValid',spo2:'spo2Valid',hrv:'hrvValid',environment:'environmentValid',moving:'motionValid'})){
       if(data[flag]!==true||(key==='moving'?typeof data[key]!=='boolean':!Number.isFinite(data[key])))data[key]=null;
     }
@@ -305,16 +376,25 @@ async function sync(cmd='',band=false,settings={}){
     if(data.pulseRate<=0)data.pulseRate=null;
     if(data.spo2<=0||data.spo2>100)data.spo2=null;
     if((data.heartRate!=null&&data.heartRate<=0)||data.ecgEnabled===false||data.leadsOff===true)data.heartRate=data.hrv=null;
+    if(data.ecgValid===false)data.ecg=null;
     if(data.environmentEnabled===false)data.environment=null;
     data.bpm=data.heartRate;data.env=data.environment;
+    if(changed&&s.boot!=null){
+      if(dirty||edits)warning='轮次已切换，已载入手环当前设置';
+      dirty=edits=false;
+    }
     if(data.mode===5)dirty=false;
+    if(s.boot==null)restore(data);
     s=data;online=true;
    }finally{clearTimeout(timer)}
   }
   if(settings.focusSec||['reset','long','short'].includes(cmd)){edits=false;$('options').open=false}
-  if(cmd && task===$('task').value && memo===$('resume').value){dirty=false;warning=''}
+  if(cmd && (demo||sendText||!dirty) && task===$('task').value && memo===$('resume').value){dirty=false;warning=''}
   if(cmd==='reset'){log=fresh();prev=null;dirty=false;warning='';points=[];$('resume').value='';linkEpoch++;clearWave()}
- }catch(e){online=false}finally{busy=false}
+ }catch(e){
+   online=false;
+   if(cmd)warning='未收到操作结果，重连后请核对手环状态，操作不会自动重发';
+  }finally{busy=false;posting=false}
  render();if(online&&!cmd)collect()
 }
 $('task').oninput=$('resume').oninput=()=>{dirty=true;warning='';$('status').textContent='有未保存的修改'};
@@ -332,11 +412,24 @@ $('action').onclick=()=>sync(commands[s.mode]);$('bandKey').onclick=()=>sync(com
 for(const id of ['end','rest','later','jump'])$(id).onclick=()=>sync(id);
 $('lost').onclick=()=>{away=!away;if(away){online=false;render()}else sync()};
 $('missing').onclick=()=>{missing=!missing;sync()};
+$('csv').onclick=()=>{
+ const step=s.goal<=60000?5:60;
+ const rows=['数据来源,起始秒,区间秒,观测学习秒,观测休息秒,未观测秒'];
+ const source=demo||s.demo?'模拟':'设备';
+ const elapsed=(s.ms+s.restMs)/1000;
+ for(let i=0;i<Math.ceil(elapsed/step);i++){
+  const b=log.bins[i],span=Math.min(step,elapsed-i*step);
+  rows.push([source,i*step,span.toFixed(2),b?(b.w/1000).toFixed(2):'',b?(b.r/1000).toFixed(2):'',Math.max(0,span-(b?(b.w+b.r)/1000:0)).toFixed(2)].join(','))
+ }
+ const a=document.createElement('a');
+ a.href=URL.createObjectURL(new Blob(['\ufeff',rows.join('\r\n')],{type:'text/csv;charset=utf-8'}));
+ a.download='FocusLink-trend-'+Date.now()+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2500)
+};
 $('save').onclick=()=>{
  const summary=['FocusLink · 学习记录',(demo||s.demo)?'模拟演练 · 非实测':'设备记录'+(online?'':' · 最后同步值'),new Date().toLocaleString(),$('task').value,'下一步　'+$('resume').value,'状态　'+modes[s.mode],'累计专注　'+time(s.ms),'最长连续专注　'+time((s.longestFocusSec||0)*1000),'总目标　'+time((s.totalTargetSec||0)*1000),'累计休息　'+time(s.restMs),'完成休息　'+s.rests+' 次','推迟　'+s.skips+' 次'];
- summary.push('本页在线观测（刷新后重新统计）',...['averages','motion','coach','quality','span'].map(k=>$(k).textContent),'时段序号,专注秒,休息秒');
- log.bins.forEach((b,i)=>summary.push([i+1,(b.w/1000).toFixed(1),(b.r/1000).toFixed(1)].join(',')));
+ summary.push('本标签页在线观测，不含离线时段',...['averages','motion','coach','quality','span'].map(k=>$(k).textContent),'时段序号,专注秒,休息秒');
+ log.bins.forEach((b,i)=>b&&summary.push([i+1,(b.w/1000).toFixed(1),(b.r/1000).toFixed(1)].join(',')));
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff',summary.join('\r\n')],{type:'text/plain;charset=utf-8'}));a.download='FocusLink-'+Date.now()+'.txt';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2500)
 };
-sync();setInterval(()=>sync(),750);
+render();sync();setInterval(()=>sync(),750);
 </script></html>

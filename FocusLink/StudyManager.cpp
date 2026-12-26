@@ -4,6 +4,8 @@
 
 StudyState studyState;
 static bool initialized=false;
+static uint32_t sessionNumber=0;
+uint32_t studySession(){return sessionNumber;}
 static uint32_t lastMs=0, fraction=0, restFraction=0, snoozeMs=0;
 static void change(const char *source){
   ++studyState.rev;
@@ -17,6 +19,7 @@ uint8_t studyMode(){
   return s.level==LEVEL_GREEN?1:3;
 }
 void studyBegin(){
+  ++sessionNumber;
   auto &s=studyState;
   uint32_t rev=s.rev;
   s=StudyState{};

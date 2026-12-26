@@ -2,7 +2,9 @@ async function run(html){
  const script=html.split('<script>')[1].split('</script>')[0];
  let passed=[],checks=0,now=0,drop=false,saved='',requests=[];
  function check(ok,name){if(!ok)throw Error(name);passed.push(name);checks++}
- let state={mode:0,rev:0,boot:3,goal:60000,task:'示例任务',memo:'第 8 题',restMs:0,since:0,ms:0,rests:0,skips:0,from:'boot',heartRate:82,heartRateValid:true,pulseRate:77,ppgValid:true,pulseValid:true,moving:false,motionValid:true,spo2:98,spo2Valid:false,hrv:0,hrvValid:true,environment:0,environmentValid:true};
+ let state={demo:false,mode:0,rev:0,boot:3,goal:60000,task:'示例任务',memo:'第 8 题',restMs:0,since:0,ms:0,rests:0,skips:0,from:'boot',heartRate:82,heartRateValid:true,pulseRate:77,ppgValid:true,pulseValid:true,moving:false,motionValid:true,spo2:98,spo2Valid:false,hrv:0,hrvValid:true,environment:0,environmentValid:true};
+ const cache=new Map();
+ const storage={getItem:k=>cache.get(k)||null,setItem:(k,v)=>cache.set(k,v),removeItem:k=>cache.delete(k)};
  function create(protocol){
   const nodes={};
   for(const m of html.matchAll(/id="([^"]+)"/g))nodes[m[1]]={value:'',style:{setProperty(){}},setAttribute(k,v){this[k]=v}};
@@ -11,14 +13,16 @@ async function run(html){
    if(drop)throw Error('offline');
    if(path.startsWith('/ecg'))return {ok:true,json:async()=>({after:4,lost:true,demo:true,samples:[[1,100,1000,0],[2,104,null,0],[3,108,90,1],[4,112,102,0]]})};
    if(path==='/control'||path==='/settings'){
-     const q=opt.body.obj;requests.push(q.cmd);state.task=q.task;state.memo=q.memo;
+     const q=opt.body.obj;
+     if(q.boot!==state.boot||q.rev!==state.rev)return {status:409,ok:false};
+     requests.push(q.cmd);if(q.task!=null){state.task=q.task;state.memo=q.memo}
      state.mode=({start:1,pause:2,rest:4,end:5,reset:0,save:state.mode})[q.cmd];state.rev++;
    }
    return {ok:true,json:async()=>({...state})};
   };
-  const fn=new Function('document','location','performance','setInterval','setTimeout','clearTimeout','URLSearchParams','AbortController','fetch','URL','Blob',script+';return {sync,collect}');
+  const fn=new Function('sessionStorage','document','location','performance','setInterval','setTimeout','clearTimeout','URLSearchParams','AbortController','fetch','URL','Blob',script+';return {sync,collect}');
   const noop=()=>{};
-  let api=fn(document,{protocol},{now:()=>now},noop,noop,noop,class {constructor(obj){this.obj=obj}},class {abort(){}},fetch,{createObjectURL:()=>''},class {constructor(chunks){saved=chunks.join('')}});
+  let api=fn(storage,document,{protocol},{now:()=>now},noop,noop,noop,class {constructor(obj){this.obj=obj}},class {abort(){}},fetch,{createObjectURL:()=>''},class {constructor(chunks){saved=chunks.join('')}});
   return {n:nodes,...api};
  }
  const settle=async()=>{for(let i=0;i<16;i++)await Promise.resolve()};
@@ -63,6 +67,49 @@ async function run(html){
  check(n.pulseRate.textContent==='—'&&n.contact.textContent.includes('离线'),'ppg offline');
  now+=1000;state.boot++;state.ms=0;await a.sync();
  check(!n.averages.textContent.includes('71.0'),'new boot clears session');
+ state.rev++;state.mode=2;state.from='band';
+ const before=requests.length;
+ await a.sync('pause');
+ check(requests.length===before&&n.status.textContent.includes('状态有变化'),'stale command rejected');
+ await a.sync();
+ check(n.mode.textContent==='已暂停'&&n.sync.textContent.includes('手环'),'recover from conflict');
+ state.ppgOnline=true;state.pulseRate=72;state.mode=1;state.moving=false;
+ for(let i=0;i<4;i++){now+=1000;state.ms+=1000;await a.sync()}
+ check(cache.size===1&&!JSON.stringify([...cache.values()]).includes('高数'),'summary only');
+ state.pulseValid=false;
+ a=create('http:');n=a.n;await settle();
+ check(n.retention.textContent.includes('已恢复')&&n.averages.textContent.includes('72.0'),'restore aggregates');
+ now+=20000;state.ms+=20000;await a.sync();n.csv.onclick();
+ check(saved.includes('未观测秒')&&saved.includes('设备,5,5.00,,,5.00'),'csv missing intervals');
+ n.save.onclick();check(saved.includes('72.0'),'restored report');
+ n.forget.onclick();check(!n.averages.textContent.includes('72.0')&&n.clock.textContent==='00:24','local clear leaves timer');
+ state.boot++;a=create('http:');n=a.n;await settle();
+ check(!n.retention.textContent.includes('已恢复'),'different boot rejected');
+ storage.setItem=()=>{throw Error('quota')};now+=5000;await a.sync();
+ check(n.retention.textContent.includes('不可用')&&!n.action.disabled,'storage unavailable');
+ state.session=1;state.ms=30000;state.since=1000;state.pulseValid=true;state.pulseRate=88;
+ now+=1000;await a.sync();check(n.sync.textContent.includes('第 1 轮'),'session id');
+ n.task.value='旧稿';n.task.oninput();state.session++;state.rev++;state.task='新一轮';state.ms=31000;state.pulseValid=false;
+ now+=1000;await a.sync();check(n.task.value==='新一轮'&&!n.averages.textContent.includes('88.0'),'session reset despite growing time');
+ state.rev--;await a.sync();check(n.action.disabled,'reject older revision');state.rev++;
+ state.demo=null;await a.sync();check(n.action.disabled,'missing source rejected');
+ state.demo=false;await a.sync();check(!n.action.disabled,'recover valid state');
+ drop=true;await a.sync('pause');check(n.status.textContent.includes('不会自动重发'),'lost acknowledgement');
+ if(process.argv[2]){
+  const snapshots=require('fs').readFileSync(process.argv[2],'utf8').trim().split(/\r?\n/).map(JSON.parse);
+  const expected=['准备就绪','专注中','已暂停','专注中','该休息了','专注中','休息中','专注中','已结束','专注中'];
+  drop=false;state=snapshots[0];a=create('http:');n=a.n;await settle();
+  for(let i=0;i<expected.length;i++){
+   state=snapshots[i];now+=1000;await a.sync();
+   check(n.mode.textContent===expected[i]&&n.sync.textContent.includes('第 '+state.session+' 轮'),'C++ state '+i);
+  }
+ }
  return {checks,passed};
 }
-run(require("fs").readFileSync(require("path").join(__dirname,"../FocusLink-Demo.html"),"utf8")).then(console.log).catch(e=>{console.error(e);process.exitCode=1})
+async function main(){
+ for(const file of ['FocusLink-Demo.html','FocusLink/WebPage.h']){
+  const {checks}=await run(require('fs').readFileSync(require('path').join(__dirname,'..',file),'utf8'));
+  console.log(file,checks,'passed');
+ }
+}
+main().catch(e=>{console.error(e);process.exitCode=1})

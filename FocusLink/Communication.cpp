@@ -6,22 +6,12 @@
 #include "Communication.h"
 #include "WebPage.h"
 #include "StudyManager.h"
-#if FOCUSLINK_USE_A
 #include "Sensors.h"
-#if __has_include("BoardConfig.h")
 #include "BoardConfig.h"
-#endif
-#else
-#include "C_EcgHistory.h"
-#endif
 
 static WebServer http(80);
 static bool ready=false;
-static uint32_t bootId=0, lastSeq=0, sampleTime=0;
-static bool hasSample=false;
-#if !FOCUSLINK_USE_A
-static focuslink::EcgHistory<512> history;
-#endif
+static uint32_t bootId=0;
 static String quoted(const char *s){
   String out="\"";
   for(;*s;++s){
@@ -37,41 +27,19 @@ static void sendJson(const String &body){
 static void sendState(){
   updateStudyState();
   const StudyState &s=studyState;
-#if FOCUSLINK_USE_A
-  SensorSnapshot d=getSensorSnapshot();
-  const uint32_t now=millis();
-  if(now-d.timestampMs>5000)d=SensorSnapshot{};
-  if(now-d.ecgMs>5000)d.ecgValid=d.heartRateValid=d.hrvValid=false;
-  if(now-d.ppgMs>5000)d.ppgValid=d.pulseValid=d.spo2Valid=false;
-  if(now-d.environmentMs>5000)d.environmentValid=false;
-#else
-  const uint32_t now=millis();
-  SensorSnapshot d;
-  if(hasSample && now-sampleTime<=5000){
-    d.timestampMs=sampleTime;d.heartRate=sensorData.heartRate;d.spo2=sensorData.spo2;
-    d.ecg=sensorData.ecg;d.hrv=sensorData.hrv;d.environment=sensorData.environment;
-    d.moving=sensorData.moving;d.motionValid=sensorData.motionValid;
-    d.ecgValid=sensorData.ecgValid;d.heartRateValid=sensorData.ecgValid;
-    d.ppgValid=sensorData.ppgValid;d.spo2Valid=sensorData.ppgValid;
-    d.hrvValid=sensorData.hrvValid;d.environmentValid=sensorData.environmentValid;
-  }
-#endif
+  const SensorSnapshot d=getSensorSnapshot(); // A checks freshness per signal
   String j;
-  if(!j.reserve(2450)){http.send(503,"text/plain","busy");return;}
+  if(!j.reserve(3200)){http.send(503,"text/plain","busy");return;}
   j="{\"mode\":";j+=String((int)studyMode());
   auto put=[&](const char *k,const String &v){j+=",\"";j+=k;j+="\":";j+=v;};
-  put("boot",String(bootId));put("ms",String(s.studyElapsedSec*1000UL));put("restMs",String(s.restElapsedSec*1000UL));
+  put("boot",String(bootId));put("session",String(studySession()));put("ms",String(s.studyElapsedSec*1000UL));put("restMs",String(s.restElapsedSec*1000UL));
   put("since",String(s.currentFocusSec*1000UL));put("goal",String(s.focusTargetSec*1000UL));put("rev",String(s.rev));
   put("rests",String(s.completedRests));put("skips",String(s.ignoredCount));put("from",quoted(s.origin));
   put("task",quoted(s.taskName));put("memo",quoted(s.memo));put("timestampMs",String(d.timestampMs));
-  put("demo",FOCUSLINK_USE_A?"false":"true");
-#if FOCUSLINK_USE_A
-#ifdef FOCUSLINK_ENABLE_ECG
+  put("demo","false");
+  put("shortTimerDefault",FOCUSLINK_DEMO_MODE?"true":"false");
   put("ecgEnabled",FOCUSLINK_ENABLE_ECG?"true":"false");
-#endif
-#ifdef FOCUSLINK_ENABLE_ENV
   put("environmentEnabled",FOCUSLINK_ENABLE_ENV?"true":"false");
-#endif
   put("ppgOnline",d.ppgOnline?"true":"false");
   put("fingerPresent",d.fingerPresent?"true":"false");
   put("ppgSamples",String(d.ppgSamples));
@@ -84,7 +52,6 @@ static void sendState(){
   put("maxIntervalMs",String(d.maxIntervalMs));
   put("rrMs",d.ecgValid && d.rrMs?String(d.rrMs):String("null"));
   put("environmentAlert",d.environmentValid?(d.environmentAlert?"true":"false"):"null");
-#endif
   put("restRemainingSec",String(s.restRemainingSec));put("snoozeRemainingSec",String(s.snoozeRemainingSec));
   put("restTargetSec",String(s.restTargetSec));put("totalTargetSec",String(s.totalTargetSec));
   put("longestFocusSec",String(s.longestFocusSec));put("level",String((int)s.level));
@@ -118,7 +85,8 @@ static void control(bool settings){
   if(task.length()>=sizeof(s.taskName)||memo.length()>=sizeof(s.memo)){
     http.send(400,"text/plain","text too long");return;
   }
-  if((http.arg("rev")!=String(s.rev))||
+  if((http.hasArg("session")&&http.arg("session")!=String(studySession()))||
+     (http.arg("rev")!=String(s.rev))||
      (http.arg("boot")!=String(bootId))){
     http.send(409,"text/plain","stale state");return;
   }
@@ -142,7 +110,6 @@ static void sendEcg(){
   }
   uint32_t after=(uint32_t)a;
   static EcgSample batch[256];
-  #if FOCUSLINK_USE_A
   // At 250 Hz, the web UI consumes about 188 samples every 750 ms.
   // Each lock is limited to 64 samples. Never spin waiting for future samples.
   size_t n=0;
@@ -151,10 +118,7 @@ static void sendEcg(){
     n+=copied;
     if(copied<64)break;
   }
-#else
-  size_t n=history.read(after,batch,256);
-#endif
-  bool lost=n && batch[0].gap,sim=!FOCUSLINK_USE_A;
+  const bool lost=n && batch[0].gap,sim=false;
   const uint32_t now=millis();
   String j;
   if(!j.reserve(96+42*n)){http.send(503,"text/plain","busy");return;}
@@ -190,19 +154,16 @@ static bool startServer(){
   Serial.print("FocusLink IP: ");Serial.println(WiFi.softAPIP());
   return true;
 }
+static uint32_t lastAttempt=0;
 void initCommunication(){
+  lastAttempt=millis();
   studyBegin();
   if(!startServer())Serial.println("FocusLink AP failed");
 }
 void updateCommunication(){
-  updateStudyState();
-#if !FOCUSLINK_USE_A
-  if(lastSeq!=sensorData.sampleSeq){
-    uint32_t now=millis();
-    bool gap=hasSample && (sensorData.sampleSeq-lastSeq!=1 || now-sampleTime>10);
-    history.append({0,now,(uint16_t)sensorData.ecg,0,sensorData.ecgValid,gap});
-    sampleTime=now;lastSeq=sensorData.sampleSeq;hasSample=true;
-  }
-#endif
   if(ready)http.handleClient();
+  else if(millis()-lastAttempt>=5000){
+    lastAttempt=millis();
+    startServer(); // No studyBegin here: keep the timer running during AP retries.
+  }
 }

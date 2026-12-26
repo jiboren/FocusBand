@@ -33,5 +33,6 @@ void studySnooze();
 void studyEndSession();   // 结束本次学习但保留统计，供 PC 生成报告
 
 uint8_t studyMode();
+uint32_t studySession(); // Pair with boot to identify a single timer session.
 bool studyWebCommand(const char*,const char*,const char*);
 #endif // FOCUSLINK_STUDYMANAGER_H

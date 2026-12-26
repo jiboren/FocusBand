@@ -16,26 +16,11 @@
 #include "CST816S.h"
 
 /*
- * DisplayUI.cpp —— 成员 B：1.28 寸圆屏 + CST816S 触摸 + FocusLink 界面
- * ----------------------------------------------------------------------------
- * 页面：HOME / ECG / BREATH / AIR / HELP
- * 手势：
- *   单击：HOME 页开始/暂停；BREATH 页结束休息；其它页返回 HOME
- *   双击：开始/结束休息
- *   左右滑：切换页面
- *   长按：稍后提醒/忽略一次（仅黄/红提醒时有效）
- *
- * 并发模型：
- *   - 主循环（核心 1）调用 updateSensors/handleTouch/updateStudyState/
- *     updateCommunication/updateDisplay；
- *   - UI 任务（核心 0）只负责绘制和 SPI 刷屏（约 20 fps）；
- *   - updateDisplay() 把 A 的 SensorSnapshot、C 的 studyState、B 的
- *     deviceState 快照和新的心电采样发布给 UI 任务，不阻塞传感器采样；
- *   - 触摸在 handleTouch()（主循环）中读取，页面状态和 StudyManager
- *     的调用都在主循环里，UI 任务只读快照。
+ * B 的圆屏和坐标手势，基于 567ceb9 及 20d9548。
+ * 触摸和 IMU 在同一个 loop 中轮询，只有 loop 修改页面和学习状态。
+ * 渲染任务从临界区取出同帧的页面、计时和电池，再读 A 的实时快照。
+ * 心电曲线与 HTTP 使用独立游标，读取不会从另一个客户端取走样本。
  */
-
-// 公共全局量：deviceState 由 B 维护；sensorData/studyState 分别由 A/C 定义。
 DeviceState deviceState;
 
 // LCD_1IN28_Clear() 内部使用该符号；必须且只能定义一次。
@@ -66,7 +51,7 @@ enum UiPage {
     PAGE_HOME = 0,
     PAGE_VITALS,
     PAGE_ECG,
-    PAGE_AIR,
+    PAGE_OPTICAL,
     PAGE_BREATH,
     PAGE_HELP,
     PAGE_COUNT
@@ -74,17 +59,12 @@ enum UiPage {
 
 static UWORD *gFrameBuffer = nullptr;
 static CST816S gTouch(BOARD_TOUCH_SDA, BOARD_TOUCH_SCL, BOARD_TOUCH_RST, BOARD_TOUCH_IRQ);
-static volatile UiPage gPage = PAGE_HOME;
+static UiPage gPage = PAGE_HOME;
 
 static portMUX_TYPE gUiMux = portMUX_INITIALIZER_UNLOCKED;
-static SensorSnapshot gSnapSensor;
+static UiPage gSnapPage = PAGE_HOME;
 static StudyState gSnapStudy;
 static DeviceState gSnapDevice;
-static bool gSnapReady = false;
-
-static int16_t gEcgRing[FOCUSLINK_ECG_RING_SIZE];
-static uint16_t gEcgHead = 0;
-static uint16_t gEcgTail = 0;
 
 static int16_t gEcgPlot[FOCUSLINK_ECG_PLOT_POINTS];
 static uint16_t gEcgPlotCount = 0;
@@ -102,11 +82,11 @@ static int sTouchLastY = 0;
 static uint32_t sTouchStartMs = 0;
 static bool sTapPending = false;
 static uint32_t sTapPendingMs = 0;
+static uint32_t sTapRevision = 0;
 static StudyPhase sLastPhase = STUDY_IDLE;
 static uint32_t sLastBatteryMs = 0;
 static float sBatteryVolts = 0.0f;
 static bool sBatteryInit = false;
-static uint32_t sLastEcgSeq = 0;
 static bool sUiStarted = false;
 
 static void uiTaskEntry(void *pv);
@@ -331,14 +311,6 @@ static uint16_t uiRingColor(const StudyState &st, uint32_t nowMs)
     return UI_GREEN;
 }
 
-static float uiHeartRate(const SensorSnapshot &s)
-{
-    // ECG 心率优先；没有 ECG 时退回光学脉率。
-    if (s.heartRateValid) return s.heartRate;
-    if (s.pulseValid) return s.pulseRate;
-    return 0.0f;
-}
-
 static const char *uiStatusText(const StudyState &st, uint32_t nowMs, uint16_t &color)
 {
     if (st.phase == STUDY_REST) {
@@ -366,7 +338,7 @@ static const char *uiStatusText(const StudyState &st, uint32_t nowMs, uint16_t &
         return "FOCUS";
     }
     color = UI_TEXT;
-    return "READY";
+    return st.ended ? "DONE" : "READY";
 }
 
 static void uiDrawGrid(int x0, int y0, int x1, int y1)
@@ -400,35 +372,30 @@ static void uiDrawHome(const SensorSnapshot &s, const StudyState &st, const Devi
         sec = st.currentFocusSec;
         label = "ELAPSED";
     } else {
-        sec = st.focusTargetSec;
-        label = "TARGET";
+        sec = st.ended ? st.studyElapsedSec : st.focusTargetSec;
+        label = st.ended ? "TOTAL" : "TARGET";
+    }
+    // C accepts study targets up to 24 h. Switch units once MM:SS no longer fits.
+    if (sec >= 6000UL) {
+        label = "HOURS : MIN";
+        sec /= 60UL;
     }
     uiDrawCentered(64, label, &Font12, UI_MUTED, UI_BG);
     uiDrawTime7Seg(sec, UI_TEXT, UI_DIM);
 
     char hr[12], ox[16], buf[40];
-    if (s.heartRateValid || s.pulseValid) {
-        snprintf(hr, sizeof(hr), "HR %d", (int)lroundf(uiHeartRate(s)));
-    } else {
-        strcpy(hr, "HR --");
-    }
-    if (s.spo2Valid) {
-        snprintf(ox, sizeof(ox), "SpO2 %d", (int)lroundf(s.spo2));
-    } else {
-        strcpy(ox, "SpO2 --");
-    }
+    if (s.heartRateValid) snprintf(hr, sizeof(hr), "HR %d", (int)lroundf(s.heartRate));
+    else if (s.pulseValid) snprintf(hr, sizeof(hr), "PR %d", (int)lroundf(s.pulseRate));
+    else strcpy(hr, "HR --");
+    if (s.spo2Valid) snprintf(ox, sizeof(ox), "SpO2 %d%%", (int)lroundf(s.spo2));
+    else strcpy(ox, "SpO2 --");
     uiDrawInfoPill(70, 142, 92, 24, hr, &Font12, UI_TEXT, UI_CARD2);
     uiDrawInfoPill(168, 142, 100, 24, ox, &Font12, UI_TEXT, UI_CARD2);
 
-    if (s.hrvValid && s.environmentValid) {
-        snprintf(buf, sizeof(buf), "HRV %d  AIR %.1f", (int)lroundf(s.hrv), s.environment);
-    } else if (s.hrvValid) {
-        snprintf(buf, sizeof(buf), "HRV %d  AIR --", (int)lroundf(s.hrv));
-    } else if (s.environmentValid) {
-        snprintf(buf, sizeof(buf), "HRV --  AIR %.1f", s.environment);
-    } else {
-        strcpy(buf, "HRV --  AIR --");
-    }
+    char hrv[10] = "--", opt[14] = "--";
+    if (s.hrvValid) snprintf(hrv, sizeof(hrv), "%d", (int)lroundf(s.hrv));
+    if (s.environmentValid) snprintf(opt, sizeof(opt), "%+.1f%%", s.environment);
+    snprintf(buf, sizeof(buf), "HRV %s  OPT %s", hrv, opt);
     uiDrawCentered(160, buf, &Font12, UI_MUTED, UI_BG);
 
     if (dv.batteryVolts > 1.0f) {
@@ -449,18 +416,19 @@ static void uiDrawVitals(const SensorSnapshot &s, const StudyState &st, uint32_t
 
     char buf[24];
     if (s.heartRateValid || s.pulseValid) {
-        snprintf(buf, sizeof(buf), "%d BPM", (int)lroundf(uiHeartRate(s)));
+        float rate = s.heartRateValid ? s.heartRate : s.pulseRate;
+        snprintf(buf, sizeof(buf), "%d BPM", (int)lroundf(rate));
     } else {
         strcpy(buf, "-- BPM");
     }
-    uiDrawMetricCard(86, 0, "HEART RATE", buf);
+    uiDrawMetricCard(86, 0, s.heartRateValid ? "ECG HEART RATE" : "PPG PULSE", buf);
 
     if (s.spo2Valid) {
         snprintf(buf, sizeof(buf), "%d %%", (int)lroundf(s.spo2));
     } else {
         strcpy(buf, "-- %");
     }
-    uiDrawMetricCard(132, 1, "SpO2", buf);
+    uiDrawMetricCard(132, 1, "SpO2 EST.", buf);
 
     if (s.hrvValid) {
         snprintf(buf, sizeof(buf), "%d ms", (int)lroundf(s.hrv));
@@ -485,9 +453,9 @@ static void uiDrawEcg(const SensorSnapshot &s, const StudyState &st, uint32_t no
     uiDrawRoundRect(18, 62, 222, 160, 16, UI_CARD);
     uiDrawGrid(x0, y0, x1, y1);
 
-    if (!s.ecgValid) {
-        uiDrawCentered(100, "LEADS OFF", &Font16, UI_RED, UI_CARD);
-        Paint_DrawLine(x0, cy, x1, cy, UI_MUTED, DOT_PIXEL_1X1, LINE_STYLE_SOLID);
+    if (!FOCUSLINK_ENABLE_ECG || !s.adcOk || s.leadsOff) {
+        const char *msg = !FOCUSLINK_ENABLE_ECG ? "ECG OFF" : !s.adcOk ? "NO ADC" : "LEADS OFF";
+        uiDrawCentered(100, msg, &Font16, s.leadsOff ? UI_RED : UI_MUTED, UI_CARD);
     } else if (gEcgPlotCount < 2) {
         uiDrawCentered(100, "WAITING", &Font12, UI_MUTED, UI_CARD);
     } else {
@@ -522,8 +490,8 @@ static void uiDrawEcg(const SensorSnapshot &s, const StudyState &st, uint32_t no
     }
 
     char buf[24];
-    if (s.heartRateValid || s.pulseValid) {
-        snprintf(buf, sizeof(buf), "HR %d", (int)lroundf(uiHeartRate(s)));
+    if (s.heartRateValid) {
+        snprintf(buf, sizeof(buf), "HR %d", (int)lroundf(s.heartRate));
     } else {
         strcpy(buf, "HR --");
     }
@@ -563,18 +531,17 @@ static void uiDrawBreath(const StudyState &st, uint32_t nowMs)
         uint32_t sec = st.restRemainingSec;
         uint32_t mm = sec / 60UL;
         uint32_t ss = sec % 60UL;
-        if (mm > 99UL) mm = 99UL;
-        snprintf(buf, sizeof(buf), "REST %02u:%02u", (unsigned)mm, (unsigned)ss);
+        if (mm > 99UL) snprintf(buf, sizeof(buf), "REST %uh %02um", (unsigned)(mm/60), (unsigned)(mm%60));
+        else snprintf(buf, sizeof(buf), "REST %02u:%02u", (unsigned)mm, (unsigned)ss);
         uiDrawCentered(210, buf, &Font12, UI_BLUE, UI_BG);
     } else {
         uiDrawCentered(210, "2X REST", &Font12, UI_MUTED, UI_BG);
     }
 }
 
-static void uiDrawAir(const SensorSnapshot &s, const DeviceState &dv)
+static void uiDrawOptical(const SensorSnapshot &s, const DeviceState &dv)
 {
-    (void)dv;
-    uiDrawTitle("AIR");
+    uiDrawTitle(s.environmentValid && s.environmentAlert ? "OPT CHANGE" : "OPTICAL");
 
     const int x0 = 32, x1 = 208, y0 = 72, y1 = 150;
     const int cy = (y0 + y1) / 2;
@@ -582,7 +549,7 @@ static void uiDrawAir(const SensorSnapshot &s, const DeviceState &dv)
 
     if (!s.environmentValid || gEnvPlotCount < 2) {
         uiDrawGrid(x0, y0, x1, y1);
-        uiDrawCentered(100, s.environmentValid ? "WAITING" : "NO DATA",
+        uiDrawCentered(100, !FOCUSLINK_ENABLE_ENV ? "OPT OFF" : s.environmentValid ? "WAITING" : "NO DATA",
                        &Font12, UI_MUTED, UI_CARD);
     } else {
         float mn = gEnvPlot[0], mx = gEnvPlot[0];
@@ -590,14 +557,9 @@ static void uiDrawAir(const SensorSnapshot &s, const DeviceState &dv)
             if (gEnvPlot[i] < mn) mn = gEnvPlot[i];
             if (gEnvPlot[i] > mx) mx = gEnvPlot[i];
         }
-        if (mx - mn < 2.0f) {
-            float center = (mn + mx) * 0.5f;
-            mn = center - 1.0f;
-            mx = center + 1.0f;
-        }
         float mid = (mn + mx) * 0.5f;
-        float range = mx - mn;
-        float scale = (range > 1.0f) ? (36.0f / (range * 0.5f)) : 1.0f;
+        float range = fmaxf(mx - mn, 2.0f);
+        float scale = 72.0f / range;
         int start = (int)gEnvPlotHead - (int)gEnvPlotCount;
         if (start < 0) start += FOCUSLINK_ENV_PLOT_POINTS;
 
@@ -630,9 +592,9 @@ static void uiDrawAir(const SensorSnapshot &s, const DeviceState &dv)
 
     char buf[32];
     if (s.environmentValid) {
-        snprintf(buf, sizeof(buf), "ENV %.1f", s.environment);
+        snprintf(buf, sizeof(buf), "OPT %+.1f%%", s.environment);
     } else {
-        strcpy(buf, "ENV --");
+        strcpy(buf, "OPT --");
     }
     uiDrawInfoPill(120, 180, 160, 28, buf, &Font16, UI_TEXT, UI_CARD2);
 
@@ -696,11 +658,9 @@ static void uiDrawHelp(void)
     uiDrawCentered(212, "FocusLink", &Font12, UI_GREEN, UI_BG);
 }
 
-static void uiRender(const SensorSnapshot &s, const StudyState &st, const DeviceState &dv,
+static void uiRender(UiPage page, const SensorSnapshot &s, const StudyState &st, const DeviceState &dv,
                      uint32_t nowMs)
 {
-    UiPage page = (UiPage)gPage; // 本帧固定页面，避免主循环切页造成撕裂
-
     Paint_Clear(UI_BG);
     uiDrawShell(page);
 
@@ -725,7 +685,7 @@ static void uiRender(const SensorSnapshot &s, const StudyState &st, const Device
         case PAGE_HOME:   uiDrawHome(s, st, dv, nowMs); break;
         case PAGE_VITALS: uiDrawVitals(s, st, nowMs); break;
         case PAGE_ECG:    uiDrawEcg(s, st, nowMs); break;
-        case PAGE_AIR:    uiDrawAir(s, dv); break;
+        case PAGE_OPTICAL: uiDrawOptical(s, dv); break;
         case PAGE_BREATH: uiDrawBreath(st, nowMs); break;
         case PAGE_HELP:   uiDrawHelp(); break;
         default: break;
@@ -738,79 +698,50 @@ static void uiRender(const SensorSnapshot &s, const StudyState &st, const Device
 
 static void uiDrainEcg(bool valid)
 {
-    for (;;) {
-        int16_t sample;
-        portENTER_CRITICAL(&gUiMux);
-        if (gEcgTail == gEcgHead) {
-            portEXIT_CRITICAL(&gUiMux);
-            break;
+    static uint32_t cursor = 0;
+    EcgSample batch[64];
+    const size_t n = readEcgSamples(cursor, batch, 64);
+    if (!valid) { gEcgPlotCount = 0; return; }
+    for (size_t i=0; i<n; ++i) {
+        const EcgSample &p = batch[i];
+        if (p.gap || !p.valid) gEcgPlotCount = 0;
+        if (!p.valid) continue;
+        if (gEcgPlotCount == FOCUSLINK_ECG_PLOT_POINTS) {
+            --gEcgPlotCount;
+            memmove(gEcgPlot, gEcgPlot+1, gEcgPlotCount*sizeof(gEcgPlot[0]));
         }
-        sample = gEcgRing[gEcgTail];
-        gEcgTail = (uint16_t)((gEcgTail + 1U) % FOCUSLINK_ECG_RING_SIZE);
-        portEXIT_CRITICAL(&gUiMux);
-
-        if (valid) {
-            if (gEcgPlotCount < FOCUSLINK_ECG_PLOT_POINTS) {
-                gEcgPlot[gEcgPlotCount++] = sample;
-            } else {
-                memmove(gEcgPlot, gEcgPlot + 1,
-                        (FOCUSLINK_ECG_PLOT_POINTS - 1) * sizeof(int16_t));
-                gEcgPlot[FOCUSLINK_ECG_PLOT_POINTS - 1] = sample;
-            }
-        }
+        gEcgPlot[gEcgPlotCount++] = p.filtered;
     }
-    if (!valid) gEcgPlotCount = 0;
 }
 
 static void uiUpdateEnvPlot(const SensorSnapshot &s)
 {
-    if (!s.environmentValid) return;
+    static uint32_t last = 0;
+    if (!s.environmentValid) { gEnvPlotCount = gEnvPlotHead = 0; return; }
+    if (gEnvPlotCount && s.environmentMs - last < 250) return;
+    last = s.environmentMs;
     gEnvPlot[gEnvPlotHead] = s.environment;
     gEnvPlotHead = (uint8_t)((gEnvPlotHead + 1U) % FOCUSLINK_ENV_PLOT_POINTS);
     if (gEnvPlotCount < FOCUSLINK_ENV_PLOT_POINTS) gEnvPlotCount++;
 }
 
-static void uiPushEcg(int value)
+static void uiPublish(UiPage page, const StudyState &st, const DeviceState &dv)
 {
     portENTER_CRITICAL(&gUiMux);
-    uint16_t next = (uint16_t)((gEcgHead + 1U) % FOCUSLINK_ECG_RING_SIZE);
-    if (next != gEcgTail) {
-        gEcgRing[gEcgHead] = (int16_t)value;
-        gEcgHead = next;
-    }
-    portEXIT_CRITICAL(&gUiMux);
-}
-
-static void uiPublish(const SensorSnapshot &s, const StudyState &st, const DeviceState &dv)
-{
-    portENTER_CRITICAL(&gUiMux);
-    gSnapSensor = s;
+    gSnapPage = page;
     gSnapStudy = st;
     gSnapDevice = dv;
-    gSnapReady = true;
     portEXIT_CRITICAL(&gUiMux);
 }
 
-static void uiCopySnapshot(SensorSnapshot &s, StudyState &st, DeviceState &dv)
+static void uiCopySnapshot(UiPage &page, StudyState &st, DeviceState &dv)
 {
     portENTER_CRITICAL(&gUiMux);
-    if (gSnapReady) {
-        s = gSnapSensor;
-        st = gSnapStudy;
-        dv = gSnapDevice;
-    } else {
-        s = SensorSnapshot();
-        memset(&st, 0, sizeof(st));
-        st.phase = STUDY_IDLE;
-        st.level = LEVEL_GREEN;
-        memset(&dv, 0, sizeof(dv));
-    }
+    page = gSnapPage;
+    st = gSnapStudy;
+    dv = gSnapDevice;
     portEXIT_CRITICAL(&gUiMux);
 }
-
-// ---------------------------------------------------------------------------
-// UI 渲染任务
-// ---------------------------------------------------------------------------
 
 static void uiTaskEntry(void *pv)
 {
@@ -818,16 +749,17 @@ static void uiTaskEntry(void *pv)
     for (;;) {
         uint32_t frameStart = millis();
 
-        SensorSnapshot s;
+        UiPage page;
+        const SensorSnapshot s = getSensorSnapshot();
         StudyState st;
         DeviceState dv;
-        uiCopySnapshot(s, st, dv);
+        uiCopySnapshot(page, st, dv);
 
-        uiDrainEcg(s.ecgValid);
+        uiDrainEcg(s.adcOk && !s.leadsOff);
         uiUpdateEnvPlot(s);
 
         uint32_t nowMs = millis();
-        uiRender(s, st, dv, nowMs);
+        uiRender(page, s, st, dv, nowMs);
         LCD_1IN28_Display(gFrameBuffer);
 
         uint32_t spent = millis() - frameStart;
@@ -882,32 +814,30 @@ void initDisplay()
 
     memset(&deviceState, 0, sizeof(deviceState));
 
-    // 触摸使用板载 I2C（GPIO6/7）。A 的绿/紫 MAX 板分别走 GPIO17/18、
-    // GPIO21/33 两条独立总线，避免和触摸共用地址/引脚。
-    gTouch.begin();
+    // Start Wire once for CST816S and QMI8658. Poll coordinates without an IRQ.
+    gTouch.begin(-1);
     Serial.printf("[UI] touch version=0x%02X info=%02X %02X %02X\n",
                   (unsigned)gTouch.data.version,
                   (unsigned)gTouch.data.versionInfo[0],
                   (unsigned)gTouch.data.versionInfo[1],
                   (unsigned)gTouch.data.versionInfo[2]);
 
-    if (!psramInit()) {
-        Serial.println("[UI] PSRAM init failed");
-        while (true) delay(1000);
-    }
-    // 帧缓冲必须放内部 RAM：实测 PSRAM 帧缓冲在 SPI 刷屏/串口读取时会被读成 0，
-    // 屏幕全黑；PSRAM 仍可用于其他大数据，但显示缓冲要用 MALLOC_CAP_INTERNAL。
+    // Keep the display framebuffer in internal RAM (B's black-screen fix).
+    // The UI does not require a second PSRAM initialization after Wi-Fi starts.
     gFrameBuffer = (UWORD *)heap_caps_malloc(LCD_1IN28_WIDTH * LCD_1IN28_HEIGHT * sizeof(UWORD),
                                              MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
     if (!gFrameBuffer) {
-        Serial.println("[UI] framebuffer alloc failed");
-        while (true) delay(1000);
+        Serial.printf("[UI] no internal framebuffer, largest block=%u. HTTP still available if enabled.\n",
+                      (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT));
+        return;
     }
     BlackImage = gFrameBuffer;
 
     if (DEV_Module_Init() != 0) {
         Serial.println("[UI] DEV_Module_Init failed");
-        while (true) delay(1000);
+        heap_caps_free(gFrameBuffer);
+        BlackImage = gFrameBuffer = nullptr;
+        return;
     }
     LCD_1IN28_Init(HORIZONTAL);
 
@@ -918,16 +848,8 @@ void initDisplay()
 
     gPage = PAGE_HOME;
     sLastPhase = STUDY_IDLE;
-    sLastEcgSeq = 0;
-
-    memset(&gSnapSensor, 0, sizeof(gSnapSensor));
-    memset(&gSnapStudy, 0, sizeof(gSnapStudy));
-    gSnapStudy.phase = STUDY_IDLE;
-    gSnapStudy.level = LEVEL_GREEN;
-    memset(&gSnapDevice, 0, sizeof(gSnapDevice));
-    gSnapReady = true;
-
     updateBattery(millis(), true);
+    uiPublish(gPage, studyState, deviceState);
 
     if (!sUiStarted) {
         BaseType_t ok = xTaskCreatePinnedToCore(uiTaskEntry, "FocusUI", 10240, nullptr, 2,
@@ -935,14 +857,16 @@ void initDisplay()
         sUiStarted = (ok == pdPASS);
         if (!sUiStarted) {
             Serial.println("[UI] UI task start failed");
-            while (true) delay(1000);
+            heap_caps_free(gFrameBuffer);
+            BlackImage = gFrameBuffer = nullptr;
+            return;
         }
     }
 
     Serial.println("[UI] display ready");
 }
 
-// 主循环反复调用：把当前快照和新的心电采样发布给 UI 任务，并更新电池。
+// 主循环只发布页面、学习状态和电量。传感器快照由渲染任务读取。
 void updateDisplay()
 {
     uint32_t nowMs = millis();
@@ -959,19 +883,12 @@ void updateDisplay()
         sLastPhase = studyState.phase;
     }
 
-    SensorSnapshot s = getSensorSnapshot();
-    uiPublish(s, studyState, deviceState);
-
-    // 只在 A 产生新的心电采样时入队，避免重复绘制同一个点。
-    if (s.ecgSamples != sLastEcgSeq) {
-        sLastEcgSeq = s.ecgSamples;
-        if (s.ecgValid) uiPushEcg(s.ecg);
-    }
+    uiPublish(gPage, studyState, deviceState);
 }
 
 static void touchSingleAction()
 {
-    if (gPage == PAGE_HOME || gPage == PAGE_BREATH) {
+    if (gPage == PAGE_HOME || (gPage == PAGE_BREATH && studyState.phase == STUDY_REST)) {
         studyPrimaryAction();
     } else {
         gPage = PAGE_HOME;
@@ -995,7 +912,10 @@ static void touchSwipeAction(int dx, int dy)
 // 不依赖芯片的 gestureID（部分 CST816S 固件始终返回 NONE），也不依赖 INT 边沿。
 void handleTouch()
 {
+    if (!sUiStarted) return;
     uint32_t now = millis();
+    // A web command or an automatic phase change can win the 350 ms tap window.
+    if (sTapPending && sTapRevision != studyState.rev) sTapPending = false;
 
     // 单击延后 350ms 确认，给双击留窗口；触摸仍按住时不派发。
     if (sTapPending && !sTouchActive && (now - sTapPendingMs) >= 350UL) {
@@ -1045,15 +965,11 @@ void handleTouch()
                 } else {
                     sTapPending = true;
                     sTapPendingMs = now;
+                    sTapRevision = studyState.rev;
                 }
             } else {
                 sTapPending = false;
             }
         }
-    }
-
-    if (sTapPending && !sTouchActive && (now - sTapPendingMs) >= 350UL) {
-        sTapPending = false;
-        touchSingleAction();
     }
 }

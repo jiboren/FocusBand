@@ -63,7 +63,7 @@ bool CST816S::read_touch() {
   }
 
   data.gestureID = data_raw[0];
-  data.points = data_raw[1];
+  data.points = data_raw[1] & 0x0F;
   data.event = data_raw[2] >> 6;
   data.x = ((data_raw[2] & 0xF) << 8) + data_raw[3];
   data.y = ((data_raw[4] & 0xF) << 8) + data_raw[5];
@@ -84,7 +84,7 @@ void IRAM_ATTR CST816S::handleISR(void) {
 			type of interrupt FALLING, RISING..
 */
 void CST816S::begin(int interrupt) {
-  Wire.begin(_sda, _scl);
+  Wire.begin(_sda, _scl, 400000);
 
   pinMode(_irq, INPUT);
   pinMode(_rst, OUTPUT);
@@ -100,7 +100,7 @@ void CST816S::begin(int interrupt) {
   delay(5);
   i2c_read(CST816S_ADDRESS, 0xA7, data.versionInfo, 3);
 
-  attachInterrupt(_irq, std::bind(&CST816S::handleISR, this), interrupt);
+  if (interrupt >= 0) attachInterrupt(_irq, std::bind(&CST816S::handleISR, this), interrupt);
 }
 
 /*!

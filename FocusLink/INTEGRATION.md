@@ -30,10 +30,18 @@
 - **2.0.17**：成功，`Sketch uses 828397 bytes`，全局变量 64344 bytes。
 - **2.0.12**：成功，`Sketch uses 816165 bytes`，全局变量 64124 bytes。
 - 没有编译警告。
-- 尚未烧录：当前电脑上没有可用的 COM6；屏幕/触摸/真实传感器仍需上板验收。
+
+## 实机验证（2.0.12 烧录）
+
+- COM6 烧录成功，启动日志：WiFi 热点启动、`[UI] touch version=0x00 info=B5 38 02`、`[UI] display ready`、`FocusLink wristband ready.`。
+- 手环热点：`FocusLink-Study`（C 的实现，密码每次启动随机）。
+- HTTP 验证通过：`GET /` 返回 200（28800 bytes），`GET /state` 返回 200（827 bytes）。
+- `/state` 实测：电池 92%、`motionValid=true`；绿板 MAX 未接，`ppgOnline=false`（`ppgErrors=74`）；`ecgEnabled=false`、`environmentEnabled=false`。
+- A 的 motion 已经通过 `motionValid=true` 验证；绿板光学和 ECG 仍需对应硬件。
+- 屏幕和触摸的手势效果需要人工目视/触摸确认。
 
 ## 下一步
 
 1. A 将 ECG 从 ADC2 改为 ADS1115，并验证 WiFi 并发采样。
-2. B 接上开发板后烧录本分支，验证屏幕、触摸、WiFi/网页；再打开 ECG/环境开关。
+2. B 在实机上确认屏幕和触摸操作；再打开 ECG/环境开关并接绿板/紫板。
 3. C 的远程 `StudyManager` 目前没有本地 B-work 的 HRV/久坐 `alertMask` 规则；需要 C 确认是否补充告警原因字段。

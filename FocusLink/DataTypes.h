@@ -60,7 +60,7 @@ enum ReminderLevel {
 };
 
 #ifndef FOCUSLINK_USE_A
-#define FOCUSLINK_USE_A 0
+#define FOCUSLINK_USE_A 1
 #endif
 struct StudyState {
     bool ended;

@@ -53,6 +53,11 @@ int main() {
   cleared(ecg);
   ms = feed(ecg, ms + 4, 40000);
   assert(ecg.hrvValid);
+  // One missing 4 ms sample must break the run even in the standalone filter.
+  ecg.sample(ms + 4, 2048, false);
+  cleared(ecg);
+  ms = feed(ecg, ms + 8, 20000);
+  assert(ecg.heartRateValid && !ecg.hrvValid);
   for (int i = 0; i < 2000; i += 4) ecg.sample(ms + i, 2048, false);
   cleared(ecg);
   ecg.reset();

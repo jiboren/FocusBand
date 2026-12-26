@@ -5,6 +5,7 @@
 #include "Motion.h"
 #include "MaxBus.h"
 #include <driver/adc.h>
+#include <esp_idf_version.h>
 #include <soc/adc_channel.h>
 
 namespace {
@@ -13,11 +14,10 @@ SensorOptions config;
 SensorSnapshot shared;
 EcgHistory<512> history;
 Motion motion;
-uint32_t lastMotionUpdate = 0;
 bool initialized = false;
 portMUX_TYPE guard = portMUX_INITIALIZER_UNLOCKED;
 constexpr int kLoPlus = 16, kLoMinus = 33;
-constexpr uint32_t kPeriodMs = 4;
+constexpr uint32_t kPeriodMs = Ecg::kPeriodMs;
 static_assert(configTICK_RATE_HZ == 1000, "This ESP32-S3 build requires a 1 ms RTOS tick");
 static_assert(ADC2_CHANNEL_4_GPIO_NUM == 15, "Recheck ADC2 pin for this target");
 
@@ -30,21 +30,28 @@ void ecgWorker(void *) {
     // Never synthesize missing points or let an ADC2 failure appear as zero bpm.
     const bool off = digitalRead(kLoPlus) || (config.useLoMinus && digitalRead(kLoMinus));
     int raw = 0;
-    const bool ok = adc2_get_raw(ADC2_CHANNEL_4, ADC_WIDTH_BIT_12, &raw) == ESP_OK;
+    const esp_err_t error = adc2_get_raw(ADC2_CHANNEL_4, ADC_WIDTH_BIT_12, &raw);
+    const bool ok = error == ESP_OK;
     const uint32_t now = millis();
     const uint32_t dt = started ? now - previous : 0;
     const bool gap = started && (dt >= 2 * kPeriodMs || !dt);
     if (gap) filter.reset();
     const uint16_t value = ok ? uint16_t(raw) : 0;
     filter.sample(now, value, off || !ok);
-    const bool valid = ok && !off && value > 32 && value < 4063;
+    const bool valid = ok && !off && !Ecg::clipped(value);
     EcgSample point = {0, now, value, filter.filtered, valid,
                        !previousValid || gap || !valid};
     portENTER_CRITICAL(&guard);
     if (dt > shared.maxIntervalMs) shared.maxIntervalMs = dt;
     if (dt >= 2 * kPeriodMs) shared.missedSamples += dt / kPeriodMs - 1;
-    if (ok) ++shared.ecgSamples;
-    else ++shared.adcErrors;
+    if (ok) {
+      ++shared.ecgSamples;
+      if (off) ++shared.leadOffSamples;
+      else if (!valid) ++shared.clippedSamples;
+    } else {
+      ++shared.adcErrors;
+      shared.lastAdcError = error;
+    }
     shared.adcOk = ok;
     shared.leadsOff = off;
     shared.ecgMs = now;
@@ -110,23 +117,42 @@ bool initSensors(const SensorOptions &options) {
   if (initialized || (options.useLoMinus && (!options.ecg || options.environment)))
     return false;
   config = options;
+  uint8_t failures = 0;
+  esp_err_t adcSetup = ESP_OK;
   if (config.ecg) {
     pinMode(kLoPlus, INPUT_PULLUP);
     if (config.useLoMinus) pinMode(kLoMinus, INPUT_PULLUP);
-    if (adc2_config_channel_atten(ADC2_CHANNEL_4, ADC_ATTEN_DB_11) != ESP_OK)
-      return false;
+#if ESP_IDF_VERSION >= ESP_IDF_VERSION_VAL(4, 4, 7)
+    adcSetup = adc2_config_channel_atten(ADC2_CHANNEL_4, ADC_ATTEN_DB_12);
+#else
+    adcSetup = adc2_config_channel_atten(ADC2_CHANNEL_4, ADC_ATTEN_DB_11);
+#endif
+    if (adcSetup != ESP_OK) {
+      failures |= ECG_INIT_FAILED;
+      config.ecg = false;
+    }
   }
-  if (config.ppg && !focuslink::GreenBus().begin()) return false;
-  // On allocation failure, leave the disabled subsystem invalid. Report the
-  // failure to setup; never start a second copy of a worker.
+  // A failed external bus must not stop the IMU, the other MAX bus or ECG.
+  if (config.ppg && !focuslink::GreenBus().begin()) {
+    failures |= PPG_INIT_FAILED;
+    config.ppg = false;
+  }
+  // Both workers only read config after this point. Never launch a second copy.
   initialized = true;
-  bool ok = true;
-  if (config.ppg || config.environment)
-    ok = xTaskCreatePinnedToCore(opticalWorker, "fl-optical", 6144, nullptr,
-                                 2, nullptr, 1) == pdPASS;
+  if ((config.ppg || config.environment) &&
+      xTaskCreatePinnedToCore(opticalWorker, "fl-optical", 6144, nullptr,
+                              2, nullptr, 1) != pdPASS) {
+    if (config.ppg) failures |= PPG_INIT_FAILED;
+    if (config.environment) failures |= ENV_INIT_FAILED;
+  }
   if (config.ecg && xTaskCreatePinnedToCore(ecgWorker, "fl-ecg", 4096, nullptr,
-                                           4, nullptr, 1) != pdPASS) ok = false;
-  return ok;
+                                           4, nullptr, 1) != pdPASS)
+    failures |= ECG_INIT_FAILED;
+  portENTER_CRITICAL(&guard);
+  shared.initFailures = failures;
+  if (adcSetup != ESP_OK) shared.lastAdcError = adcSetup;
+  portEXIT_CRITICAL(&guard);
+  return failures == 0;
 }
 
 void updateSensors() {
@@ -139,30 +165,41 @@ void updateSensors() {
   shared.moving = motion.moving;
   shared.motionSamples = motion.samples;
   shared.activeSamples = motion.activeSamples;
-  lastMotionUpdate = now;
+  shared.motionOnline = motion.online();
+  shared.motionMs = motion.lastSampleMs;
+  shared.motionErrors = motion.errors;
+  shared.stillWindows = motion.stillWindows;
+  shared.movingWindows = motion.movingWindows;
+  shared.unknownWindows = motion.unknownWindows;
   portEXIT_CRITICAL(&guard);
 }
 
 SensorSnapshot getSensorSnapshot() {
   portENTER_CRITICAL(&guard);
   SensorSnapshot s = shared;
-  const uint32_t motionMs = lastMotionUpdate;
   portEXIT_CRITICAL(&guard);
   s.timestampMs = millis();
   if (s.timestampMs - s.ecgMs > 40) {
     s.adcOk = s.ecgValid = s.heartRateValid = s.hrvValid = false;
     s.heartRate = s.hrv = 0;
-    s.rrMs = 0;
+    s.rrMs = s.ecg = 0;
+    s.ecgFiltered = 0;
+    s.leadsOff = false;
   }
-  if (s.timestampMs - s.ppgMs >= 150) {
+  if (!s.ppgOnline || !s.ppgSamples || s.timestampMs - s.ppgMs >= 150) {
     s.ppgOnline = s.fingerPresent = s.ppgValid = s.pulseValid = s.spo2Valid = false;
     s.pulseRate = s.spo2 = 0;
+    s.red = s.ir = 0;
   }
-  if (s.timestampMs - s.environmentMs >= 300) {
+  if (!s.environmentOnline || !s.environmentSamples || s.timestampMs - s.environmentMs >= 300) {
     s.environmentOnline = s.environmentValid = s.environmentAlert = false;
     s.environment = 0;
+    s.environmentRaw = 0;
   }
-  if (s.timestampMs - motionMs >= 250) s.moving = s.motionValid = false;
+  if (!s.motionOnline || s.timestampMs - s.motionMs >= 250) {
+    s.motionOnline = s.moving = s.motionValid = false;
+    s.motionSamples = s.activeSamples = 0;
+  }
   return s;
 }
 

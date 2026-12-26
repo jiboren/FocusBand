@@ -13,6 +13,11 @@ struct SensorOptions {
   bool useLoMinus = false;   // Optional LO- on GPIO33 ONLY without purple board
 };
 
+// Per-driver startup errors. Runtime disconnects are reported separately.
+enum SensorInitFailure : uint8_t {
+  PPG_INIT_FAILED = 1, ENV_INIT_FAILED = 2, ECG_INIT_FAILED = 4
+};
+
 struct SensorSnapshot {
   uint32_t timestampMs = 0;  // millis() at snapshot time
   bool ecgValid = false, heartRateValid = false, hrvValid = false;
@@ -36,6 +41,14 @@ struct SensorSnapshot {
 
   bool moving = false, motionValid = false;
   uint16_t motionSamples = 0, activeSamples = 0;
+
+  // Diagnostics are copied under the same lock as the values above.
+  uint8_t initFailures = 0;
+  int32_t lastAdcError = 0;  // Last non-zero ESP error, retained after recovery
+  uint32_t leadOffSamples = 0, clippedSamples = 0; // Disjoint subsets of ecgSamples
+  bool motionOnline = false;
+  uint32_t motionMs = 0, motionErrors = 0;
+  uint32_t stillWindows = 0, movingWindows = 0, unknownWindows = 0;
 };
 
 struct EcgSample {
@@ -47,6 +60,7 @@ struct EcgSample {
 };
 
 // Call ONE init variant once in setup. The no-argument default probes green only.
+// On partial failure the other modules keep running. Inspect initFailures.
 void initSensors();
 bool initSensors(const SensorOptions &options);
 void updateSensors();  // call in loop, including when the page is disconnected

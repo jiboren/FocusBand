@@ -1,4 +1,6 @@
 desktop/build/
+/local/
+__pycache__/
 *.exe
 *.obj
 *.log

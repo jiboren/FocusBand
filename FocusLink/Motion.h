@@ -11,6 +11,9 @@ class Motion {
  public:
   bool moving = false, motionValid = false;
   uint16_t samples = 0, activeSamples = 0;  // Last completed one-second window
+  uint32_t errors = 0, lastSampleMs = 0;
+  uint32_t stillWindows = 0, movingWindows = 0, unknownWindows = 0;
+  bool online() const { return seeded_; }
 
   template<class Bus>
   void update(uint32_t ms, Bus &wire) {
@@ -58,7 +61,7 @@ class Motion {
       return;
     }
 
-    if (seeded_ && ms - lastRead_ >= 250) invalidate();
+    if (seeded_ && ms - lastSampleMs >= 250) invalidate();
     if (!seeded_) {
       window_ = slot_ = ms;
     } else {
@@ -70,6 +73,9 @@ class Motion {
         activeSamples = active_;
         motionValid = samples >= 15;
         moving = motionValid && activeSamples * 5 >= samples;
+        if (!motionValid) ++unknownWindows;
+        else if (moving) ++movingWindows;
+        else ++stillWindows;
         window_ += 1000;
         total_ = active_ = 0;
       }
@@ -89,7 +95,7 @@ class Motion {
       energy += delta * delta;
     }
     if (allZero || allFF) { offline(ms); return; }
-    lastRead_ = ms;
+    lastSampleMs = ms;
     seeded_ = true;
     ++total_;
     if (energy > 0.10f * 0.10f) ++active_;
@@ -99,7 +105,7 @@ class Motion {
   enum State { Probe, Increment, Disable, Range, Enable, Check, Run, Retry };
   State state_ = Probe;
   uint8_t addr_ = 0x6A;
-  uint32_t changed_ = 0, slot_ = 0, window_ = 0, lastRead_ = 0;
+  uint32_t changed_ = 0, slot_ = 0, window_ = 0;
   uint16_t total_ = 0, active_ = 0;
   float gravity_[3] = {};
   bool seeded_ = false;
@@ -110,6 +116,7 @@ class Motion {
   }
 
   void offline(uint32_t ms) {
+    ++errors;
     invalidate();
     addr_ = 0x6A;
     changed_ = ms;

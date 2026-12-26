@@ -69,9 +69,11 @@ int main() {
   t.invalid();
   t.run(100);
   assert(t.motion.motionValid && !t.motion.moving && t.motion.samples == 25);
+  assert(t.motion.online() && t.motion.stillWindows == 1 && !t.motion.errors);
   t.bus.moving = true;
   t.run(1100);
   assert(t.motion.moving && t.motion.activeSamples >= 20);
+  assert(t.motion.movingWindows == 1 && t.motion.unknownWindows == 0);
   t.now += 500;
   t.bus.moving = false;
   t.run(1);
@@ -81,6 +83,7 @@ int main() {
   t.bus.connected = false;
   t.run(50);
   t.invalid();
+  assert(!t.motion.online() && t.motion.errors == 1 && t.motion.movingWindows == 1);
   const int before = t.bus.transactions;
   t.bus.device = 0x6A;
   t.bus.connected = true;
@@ -90,6 +93,7 @@ int main() {
   assert(t.motion.motionValid && t.motion.samples == 25);
   t.run(2200, 100); // sparse, but individual gaps below dropout threshold
   assert(!t.motion.motionValid && !t.motion.moving && t.motion.samples < 15);
+  assert(t.motion.unknownWindows >= 1 && t.motion.online());
   t.bus.badRead = true;
   t.run(100);
   t.invalid();

@@ -9,6 +9,8 @@ namespace focuslink {
 // quality gates, not medical criteria. Call reset() when changing subjects.
 class Ecg {
  public:
+  enum { kPeriodMs = 4 };
+  static bool clipped(uint16_t adc) { return adc <= 32 || adc >= 4063; }
   int16_t filtered = 0;  // DC-removed display signal, in ADC counts.
   bool ecgValid = false;
   bool heartRateValid = false;
@@ -24,12 +26,12 @@ class Ecg {
   }
 
   void sample(uint32_t ms, uint16_t adc, bool leadsOff) {
-    if (leadsOff || adc <= 32 || adc >= 4063) {
+    if (leadsOff || clipped(adc)) {
       reset();
       return;
     }
     // Unsigned subtraction also handles the millis() wrap.
-    if (!ready_ || ms - previousMs_ > 10 || ms == previousMs_) {
+    if (!ready_ || ms - previousMs_ >= 2 * kPeriodMs || ms == previousMs_) {
       seed(ms, adc);
       return;
     }

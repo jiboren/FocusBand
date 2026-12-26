@@ -52,11 +52,12 @@ void loop()
     if (now - lastStats >= 1000) {
         lastStats = now;
         const SensorSnapshot d = getSensorSnapshot();
-        Serial.printf("[ECG] t=%lu wifi=%d samples=%lu errors=%lu missed=%lu maxDt=%lu adc=%d loPlus=%d\n",
+        Serial.printf("[ECG] t=%lu wifi=%d samples=%lu errors=%lu missed=%lu maxDt=%lu adc=%d loPlus=%d lastErr=%ld leads=%lu clipped=%lu\n",
             (unsigned long)d.timestampMs, FOCUSLINK_ENABLE_WIFI,
             (unsigned long)d.ecgSamples, (unsigned long)d.adcErrors,
             (unsigned long)d.missedSamples, (unsigned long)d.maxIntervalMs,
-            d.adcOk, d.leadsOff);
+            d.adcOk, d.leadsOff, (long)d.lastAdcError,
+            (unsigned long)d.leadOffSamples, (unsigned long)d.clippedSamples);
     }
 #endif
     updateDisplay();

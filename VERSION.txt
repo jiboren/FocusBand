@@ -3,6 +3,7 @@ ce962e3 Fail open across timer sessions, show connection diagnostics, replay sha
 05daaa3 Scope dashboard to timer session, match main revision checks and retry failed AP startup
 581797f Snapshot local ABC firmware, documentation and test fixtures alongside 96c126a
 
-FocusGuard.exe SHA256 d0a6399a585def0eae32e94d9fb689d9b8ec581df2a5bf35f608cf5d586aa28c
+FocusGuard.exe SHA256 9240d9a25d7c41daa8b54f3e4a0743baa5a63c141f0906b8ba8640f9393a4795
 2026-12-26 local B UI candidate: remote 340ff65fd01195765c1a1d66d4e67dfe37d8b4c7, A/C contract adaptation and RGB565 clear bounds regression fix.
 2026-12-26 B verification: Arduino-ESP32 2.0.12 and 2.0.17 compile; 2.0.12 flashed on COM6; screen/touch and HTTP confirmed; ECG/ENV still disabled.
+2026-12-26 C desktop update: standalone FocusGuard, verified ABC /state field contract, stale packet/round protection, 131 offline checks incl. 10 C++ fixtures; physical desktop-to-board and multi-display test pending. Web and A/B firmware unchanged.

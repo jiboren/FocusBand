@@ -22,6 +22,13 @@
 - ESP32 工具链目前仍无法启动（xtensa-esp32s3-elf-g++.exe --version 报 Illegal System DLL Relocation）。因此没有完成 ESP32 交叉编译、板上渲染、Wi-Fi/屏幕/触摸共存验证；没有生成或烧录任何新固件。
 - 本机当前未枚举到串口。本包不含可烧录 bin 文件；FocusGuard.exe 仍是上一版验证过的 Windows 程序。
 
+## B 复核（2026-12-26）
+
+- 使用 Arduino-ESP32 **2.0.12** 和 **2.0.17** 均交叉编译通过（2.0.12：822341 bytes / 64012 RAM；2.0.17：834557 bytes / 64232 RAM）。
+- 2.0.12 固件已烧录 COM6：AP、触摸、显示、A 传感器开关日志正常；`GET /` 200（34604 bytes），`GET /state` 200。
+- B 已确认屏幕与触摸正常；电脑网络测试后已恢复。
+- ECG/环境开关仍为 0；绿板/紫板未接；A 的 ADC2 直连 + WiFi 60 秒对照测试仍待完成。
+
 ## B 接手与上板顺序
 
 1. 在新目录解压，不覆盖任何工程。优先使用 B 已能编译的 ESP32-S3 / Arduino-ESP32 2.0.17 环境，按照原板卡设置编译 FocusLink/FocusLink.ino（本文未验证这些设置）。

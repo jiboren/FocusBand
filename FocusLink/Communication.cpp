@@ -7,6 +7,7 @@
 #include "WebPage.h"
 #include "StudyManager.h"
 #include "Sensors.h"
+#include "SensorStatus.h"
 #include "BoardConfig.h"
 
 static WebServer http(80);
@@ -23,6 +24,20 @@ static String quoted(const char *s){
 static void sendJson(const String &body){
   http.sendHeader("Cache-Control","no-store");
   http.send(200,"application/json; charset=utf-8",body);
+}
+static void sendSensorStatus(){
+  SensorOptions enabled;
+  enabled.motion = FOCUSLINK_ENABLE_IMU;
+  enabled.ppg = FOCUSLINK_ENABLE_PPG;
+  enabled.environment = FOCUSLINK_ENABLE_ENV;
+  enabled.ecg = FOCUSLINK_ENABLE_ECG;
+  char json[768];
+  if (!focuslink::formatSensorStatus(json, sizeof(json), bootId, enabled, getSensorSnapshot())) {
+    http.send(503, "text/plain", "sensor status unavailable");
+    return;
+  }
+  http.sendHeader("Cache-Control", "no-store");
+  http.send(200, "application/json; charset=utf-8", json);
 }
 static void sendState(){
   updateStudyState();
@@ -145,6 +160,7 @@ static bool startServer(){
     http.send_P(200,"text/html; charset=utf-8",FOCUS_PAGE);
   });
   http.on("/state",HTTP_GET,sendState);
+  http.on("/sensors",HTTP_GET,sendSensorStatus);
   http.on("/control",HTTP_POST,[](){control(false);});
   http.on("/settings",HTTP_POST,[](){control(true);});
   http.on("/report",HTTP_GET,sendState);

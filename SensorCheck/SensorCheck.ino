@@ -3,6 +3,7 @@
 #include <Arduino.h>
 #include <Wire.h>
 #include "Sensors.h"
+#include "SensorStatus.h"
 
 // Start with the green module only. Change these only after checking wiring.
 constexpr bool GREEN = true;
@@ -26,7 +27,7 @@ void setup() {
   options.ecg = ECG;
   options.useLoMinus = LO_MINUS;
   options.motion = MOTION;
-  if (!initSensors(options)) Serial.println("INIT ERROR: check pins, bus and memory");
+  if (!initSensors(options)) Serial.println("Partial startup failure. Check the status of each module.");
 }
 
 void loop() {
@@ -46,6 +47,7 @@ void loop() {
       last = s.timestampMs;
       Serial.printf("ms=%lu", (unsigned long)last);
       if (GREEN) {
+        Serial.printf(" status=%s", focuslink::ppgStatus(s, true));
         Serial.printf(" GREEN id=0x%02X online=%d n=%lu err=%lu red=%lu ir=%lu finger=%d",
                       s.ppgId, s.ppgOnline, (unsigned long)s.ppgSamples,
                       (unsigned long)s.ppgErrors, (unsigned long)s.red, (unsigned long)s.ir,
@@ -56,6 +58,7 @@ void loop() {
         else Serial.print(" SpO2_est=--");
       }
       if (PURPLE) {
+        Serial.printf(" status=%s", focuslink::environmentStatus(s, true));
         Serial.printf(" PURPLE id=0x%02X online=%d n=%lu err=%lu raw=%lu",
                       s.environmentId, s.environmentOnline, (unsigned long)s.environmentSamples,
                       (unsigned long)s.environmentErrors, (unsigned long)s.environmentRaw);
@@ -64,9 +67,12 @@ void loop() {
         else Serial.print(" delta=--");
       }
       if (ECG) {
+        Serial.printf(" status=%s", focuslink::ecgStatus(s, true));
         Serial.printf(" ECG ok=%d n=%lu err=%lu missed=%lu maxDt=%lu off=%d",
                       s.adcOk, (unsigned long)s.ecgSamples, (unsigned long)s.adcErrors,
                       (unsigned long)s.missedSamples, (unsigned long)s.maxIntervalMs, s.leadsOff);
+        Serial.printf(" lastErr=%ld leads=%lu clipped=%lu", (long)s.lastAdcError,
+                      (unsigned long)s.leadOffSamples, (unsigned long)s.clippedSamples);
         if (s.adcOk) Serial.printf(" raw=%u", unsigned(s.ecg));
         if (s.ecgValid) Serial.printf(" RR=%u", unsigned(s.rrMs));
         if (s.heartRateValid) Serial.printf(" bpm=%.1f", s.heartRate);
@@ -75,7 +81,8 @@ void loop() {
         else Serial.print(" RMSSD=--");
       }
       if (MOTION)
-        Serial.printf(" motion=%s active=%u/%u", !s.motionValid ? "?" : (s.moving ? "1" : "0"),
+        Serial.printf(" status=%s motion=%s active=%u/%u", focuslink::motionStatus(s, true),
+                      !s.motionValid ? "?" : (s.moving ? "1" : "0"),
                       unsigned(s.activeSamples), unsigned(s.motionSamples));
       Serial.println();
     }

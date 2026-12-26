@@ -21,13 +21,10 @@ with sync_playwright() as p:
  assert '恢复原任务' in d.value.path().read_text(encoding='utf-8')
  hit('main');hit('real');tab.fill('#task','现实任务');hit('main');skip(10);assert get('still')=='—'
  hit('main');hit('main');assert get('done')=='0'
- print('local passed')
- tab.evaluate("""()=>{window.sent=[]; window.testDevice=new EventTarget();window.m=new EventTarget();m.startNotifications=async()=>{};window.testDevice.gatt={connected:false,connect:async function(){this.connected=true;return this},disconnect:function(){this.connected=false;testDevice.dispatchEvent(new Event('gattserverdisconnected'))},getPrimaryService:async()=>({getCharacteristic:async u=>u==uuid(2)?m:{writeValueWithResponse:async x=>sent.push(new TextDecoder().decode(x))}})};Object.defineProperty(navigator,'bluetooth',{value:{requestDevice:async()=>testDevice}});window.recv=v=>{m.value=new TextEncoder().encode('M,'+v);m.dispatchEvent(new Event('characteristicvaluechanged'));tick()}}""")
- hit('connect');tab.evaluate('recv(0)');skip(4)
- assert get('still')!='—'
- tab.evaluate('goal=0;tick()');hit('main');tab.evaluate('recv(1)');skip(31);hit('main');assert get('done')=='1'
- hit('connect');assert get('signal')=='无活动数据'
- assert tab.evaluate('sent') == ['F','A','B','F']
+ hit('end')
+ with tab.expect_download() as d: hit('export')
+ daily=d.value.path().read_text(encoding='utf-8')
+ assert '本地计时' in daily and '手动休息' in daily and '现实任务' in daily
  assert not errors, errors
- print('BLE mock passed; OK')
+ print('Local demo and daily timer passed')
  b.close()

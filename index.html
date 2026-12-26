@@ -1,13 +1,13 @@
 <!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>FocusBand · 学习工作台</title>
+<title>FocusLink · 学习工作台</title>
 <style>
 *{box-sizing:border-box}body{margin:0;color:#192e36;background:#f4f6f4;font:15px/1.6 "Microsoft YaHei",system-ui,sans-serif}main,header{max-width:1110px;margin:auto;padding:0 26px}header,.row,.brand,nav{display:flex;align-items:center;gap:12px}header,.row{justify-content:space-between}header{height:82px;border-bottom:1px solid #dbe1de}.brand{font:bold 22px Arial;letter-spacing:-.8px}.brand svg{width:38px}small,.muted{font-size:13px;color:#62737a}.cap{font:bold 11px Arial;color:#23745f;letter-spacing:2px}h1{font-size:clamp(25px,4vw,34px);margin:5px 0}h2{font-size:18px;margin:0}p{margin:6px 0}section{margin:20px 0}.intro{margin:29px 0 20px;align-items:end}.seg{display:flex;gap:3px;background:#e3eae6;border-radius:11px;padding:4px}button,input,textarea{font:inherit;color:inherit;border:none;border-radius:9px;padding:11px 16px}button{background:#e8efec;font-weight:600;cursor:pointer;font-size:14px;transition:.15s}button:hover{filter:brightness(.95)}button:disabled{opacity:.45;cursor:default}button.primary{background:#126957;color:white}.seg button{padding:7px 12px;background:transparent;white-space:nowrap}.seg button.sel{background:white;color:#126957;box-shadow:0 2px 3px #10373212}button.out{border:1px solid #cdd8d4;background:transparent;padding:8px 14px}.card{border-radius:20px;background:#fff;border:1px solid #dce4df;padding:24px}.hero{display:grid;gap:18px;grid-template-columns: .97fr 1.25fr}.watch{background:#123b38;color:white;border:none;display:flex;align-items:center;justify-content:space-between;flex-direction:column;--a:#85e5ba}.watch .row{width:100%;color:#c1d9cf;font-size:13px}.tag{border:1px solid #fff3;border-radius:20px;padding:3px 12px;color:var(--a)}.dial{margin:16px auto;width:min(252px,62vw);aspect-ratio:1;border-radius:50%;background:#0b2828;display:grid;place-content:center;text-align:center;position:relative;box-shadow:0 0 0 4px #315652,0 0 0 7px #0f302f}.dial svg{position:absolute;inset:0;transform:rotate(-90deg)}.dial strong{font:600 55px/1.35 Arial;font-variant-numeric:tabular-nums;letter-spacing:-2px}.dial span{color:var(--a);font-weight:bold;font-size:16px}.watch small{color:#b0ccc3}.watch p{text-align:center;max-width:380px;font-size:14px}.watch button{background:#d3fee9;color:#194439;margin:8px auto 0}.form{display:flex;flex-direction:column;gap:13px}.form label{font-size:14px;font-weight:600;display:block}input,textarea{font-size:15px;width:100%;font-weight:normal;background:#f6f8f7;border:1px solid #d8e2de;margin-top:6px;resize:vertical}textarea{min-height:77px}input:disabled{color:#33524a}nav{flex-wrap:wrap}nav button.primary{flex:1}.note{background:#f0f7f2;color:#355e53;padding:10px 14px;border-radius:9px;font-size:14px;overflow-wrap:anywhere}.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:17px 0 10px}.stat{border-left:1px solid #e1e8e4;padding-left:18px}.stat:first-child{padding-left:0;border:0}.stat div{font:600 26px Arial;letter-spacing:-.5px}.stat small{display:block;margin-bottom:5px}ol{list-style:none;margin:18px 0 0;padding:0;max-height:246px;overflow:auto}li{display:flex;align-items:flex-start;gap:20px;font-size:14px;border-top:1px solid #edf0ed;padding:11px 3px;overflow-wrap:anywhere}time{color:#62737a;font:14px/1.6 monospace}footer{padding-bottom:30px}summary{cursor:pointer;font-weight:bold;margin-bottom:7px}[hidden]{display:none!important}#alert{color:#963b13;max-width:1100px;margin:14px auto}#source{font-size:13px;color:#23745f}.form .row{gap:6px}.watch .row{gap:5px}#ring{transition:stroke-dashoffset .4s}button:focus-visible{outline:3px solid #f6aa58}
 @media(max-width:800px){.hero{grid-template-columns:1fr}.intro{align-items:start;flex-direction:column-reverse}.stats{grid-template-columns:1fr 1fr;gap:20px}.stat:nth-child(3){padding-left:0;border:0}.card{padding:18px}main,header{padding:0 14px}.brand{font-size:19px;gap:5px}header{height:auto;min-height:68px;flex-wrap:wrap;padding-top:8px;padding-bottom:8px}header nav{gap:5px}header button{font-size:12px}.brand svg{width:30px}#source{max-width:125px}#export{font-size:12px}}
 </style></head>
-<body><header><div class="brand"><svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="12" fill="#126957"/><path d="M6 21h7l4-10 6 18 4-8h7" stroke="#bdffdb" stroke-width="3" stroke-linejoin="round" fill="none"/></svg>FocusBand</div><nav><span id="source">演练模式 · 无需硬件</span><button class="out" id="connect" hidden>连接腕带</button></nav></header>
+<body><header><div class="brand"><svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="12" fill="#126957"/><path d="M6 21h7l4-10 6 18 4-8h7" stroke="#bdffdb" stroke-width="3" stroke-linejoin="round" fill="none"/></svg>FocusLink</div><nav><span id="source">演练模式 · 无需硬件</span></nav></header>
 <main>
-<div class="row intro"><div><span class="cap">FOCUS &nbsp; / &nbsp; DESK</span><h1>记住做到哪，休息后接着学</h1><small id="profile"></small></div><div class="seg"><button id="sim" class="sel">快速演练</button><button id="real">日常计时 / 蓝牙</button></div></div>
+<div class="row intro"><div><span class="cap">FOCUS &nbsp; / &nbsp; DESK</span><h1>记住做到哪，休息后接着学</h1><small id="profile"></small></div><div class="seg"><button id="sim" class="sel">快速演练</button><button id="real">日常计时</button></div></div>
 <div id="alert" role="alert" hidden></div>
 <section class="hero"><div class="watch card" id="watch"><div class="row"><span>腕带界面预览</span><span class="tag" id="signal"></span></div>
 <div class="dial"><svg viewBox="0 0 260 260" width="100%" height="100%"><circle cx="130" cy="130" r="119" fill="none" stroke="#234942" stroke-width="6"/><circle id="ring" cx="130" cy="130" r="119" pathLength="100" stroke-dasharray="100" stroke-linecap="round" fill="none" stroke="var(--a)" stroke-width="7"/></svg><span id="phase"></span><strong id="clock"></strong><small id="sub"></small></div>
@@ -23,66 +23,55 @@
 <section class="card"><div class="row"><h2>本次记录</h2><button id="export" class="out">导出记录 ↓</button></div>
 <div class="stats"><div class="stat"><small>任务计时</small><div id="active"></div></div><div class="stat"><small>累计低活动</small><div id="still"></div></div><div class="stat"><small>推迟次数</small><div id="delay"></div></div><div class="stat"><small>确认活动休息</small><div id="done"></div></div></div>
 <small id="report"></small><ol id="log"></ol></section>
-<footer class="muted"><details><summary>演练、真机联调与数据说明</summary>
+<footer class="muted"><details><summary>演练与数据说明</summary>
 <p>先点开始，倒计时结束时点“稍后提醒”，再选“开始休息”。在演练模式点模拟活动，等待 5 秒，确认后会带回原任务和进度。进入日常模式会清空本次记录。导出文本后再关闭网页。</p>
-<p>日常模式可独立计时。使用电脑 Chrome，在 localhost 打开本页，主动连接运行 BandLink 的设备。仅传输腕部运动和计时阶段，任务文字保留在本页。摘下腕带、打字和晃手都可能影响活动判断。未收到新数据时停止累计活动，仍可手动休息。保持页面打开，系统休眠会影响计时与通信。</p>
+<p>日常模式在本页独立计时，休息由本人手动结束。本页离线运行，不会连接手环。请保持页面打开，系统休眠可能影响计时。</p>
 <p>本原型尚未接入 ECG、PPG、HRV 和环境传感器，也不控制系统的勿扰设置。腕带圆盘为网页预览，颜色表示计时阶段。任务计时包含提醒等待时间，不代表实际专注程度。数据仅保存在本页内存中。</p>
 </details></footer></main>
 <script>
 const $=id=>document.getElementById(id),txt=(id,v)=>$(id).textContent=v,show=(id,flag)=>$(id).hidden=!flag;
 const fmt=s=>[Math.floor(s/60),Math.floor(s%60)].map(v=>String(v).padStart(2,'0')).join(':');
-let demo=true, state='idle', t, goal, wait, work, quiet, pauses, snoozes, ignored, manual, rest, totalRest, streak, qualified,events,simUntil,dev,cmd,motion=null,seen=-Infinity,connecting=false,fail=false,sessionMemo='';
-const now=()=>performance.now()/1000, dur=()=>demo?20:2700, need=()=>demo?5:30;
+let demo=true, state='idle', t, goal, wait, work, quiet, pauses, snoozes, ignored, manual, rest, totalRest, streak, qualified,events,simUntil,sessionMemo='';
+const now=()=>performance.now()/1000, dur=()=>demo?20:2700, need=()=>5;
 function msg(s=''){txt('alert',s);show('alert',!!s)}
 function record(info){let at=new Date().toLocaleTimeString('zh-CN',{hour12:false});events.push(at+'  '+info);let li=document.createElement('li'),time=document.createElement('time'),el=document.createElement('span');time.textContent=at;el.textContent=info;li.append(time,el);$('log').prepend(li)}
-function online(){return !!dev?.gatt?.connected && !!cmd}
-function sample(){if(demo)return now()<simUntil;if(!online()||now()-seen>2.7)return null;return motion}
-async function send(){if(online()){let data=new TextEncoder().encode(({work:'F',alert:'A',break:'B'})[state]||'I');try{await cmd.writeValueWithResponse(data)}catch{msg('腕带未确认本次写入。网页保持计时，请检查蓝牙连接。')}}}
-function phase(next){state=next;send();render()}
+function sample(){return demo ? now()<simUntil : null}
+function phase(next){state=next;render()}
 function reset(){t=now();goal=dur();wait=work=quiet=pauses=snoozes=ignored=manual=rest=totalRest=streak=simUntil=0;sessionMemo='';qualified=false;events=[];$('log').replaceChildren();msg();phase('idle')}
 function tick(){let n=now(),dt=n-t;t=n;let m=sample();
  if(state==='work'||state==='alert'){work+=dt;if(m===false&&dt<1.5)quiet+=dt;if(state==='work'){goal-=dt;if(goal<=0){record('计时到点，提醒休息');phase('alert')}}}
- else if(state==='break'){rest+=dt;totalRest+=dt;if(!qualified){if(m===true&&dt<1.5)streak+=dt;else streak=0;if(streak>=need()-.26){qualified=true;record((demo?'模拟':'腕带')+'活动达到设定时长，等待本人确认')}}}render()}
+ else if(state==='break'){rest+=dt;totalRest+=dt;if(!qualified){if(m===true&&dt<1.5)streak+=dt;else streak=0;if(streak>=need()-.26){qualified=true;record('模拟活动达到设定时长，等待本人确认')}}}render()}
 function render(){const m=sample(), running=['work','alert','break'].includes(state), inRest=state==='break';
  const label={idle:'准备开始',work:'任务进行中',alert:ignored?'再次提醒':'建议休息',break:qualified?'请确认休息':'休息中',end:'本次结束'}[state];
- document.title=(state==='alert'?'请休息 · ':'')+'FocusBand · 学习工作台';
- txt('source',demo?'演练模式 · 无需硬件':online()?'已连接 · FocusBand':'本地计时 · 未连接');show('connect',!demo);txt('connect',connecting?'连接中…':online()?'断开腕带':'连接腕带');$('connect').disabled=connecting;
+ document.title=(state==='alert'?'请休息 · ':'')+'FocusLink · 学习工作台';
+ txt('source',demo?'演练模式 · 无需硬件':'日常模式 · 本地计时');
  $('task').disabled=running||state==='end';$('memo').disabled=state==='end';$('sim').disabled=$('real').disabled=running;
- txt('signal',demo?(m?'模拟活动':'模拟静止'):m==null?'无活动数据':m?'腕部活动':'腕部低活动');
+ txt('signal',demo?(m?'模拟活动':'模拟静止'):'本地计时');
  txt('phase',label);txt('clock',fmt(inRest?rest:state==='end'?work:Math.max(0,Math.ceil(goal))));
- txt('sub',inRest?'连续活动 '+(qualified?need():Math.floor(streak))+' / '+need()+' 秒':state==='end'?'任务计时':state==='alert'?'低活动记录已保留':'本轮剩余');
+ txt('sub',inRest&&!demo?'已休息':inRest?'连续活动 '+(qualified?need():Math.floor(streak))+' / '+need()+' 秒':state==='end'?'任务计时':state==='alert'?'专注时间已到':'本轮剩余');
  $('watch').style.setProperty('--a',state==='alert'?(ignored?'#ff9f83':'#ffda80'):inRest?'#89ddff':'#85e5ba');
- $('ring').style.strokeDashoffset=inRest?(qualified?0:100*(1-streak/need())):state==='work'?100*(1-Math.max(0,goal)/wait):0;
- txt('profile',demo?'20 秒一轮，推迟 5 秒或 3 秒。活动由按钮模拟，不使用真实生理数据。':'45 分钟一轮，推迟 5 分钟或 3 分钟。连接腕带可加测手腕活动。');
+ $('ring').style.strokeDashoffset=inRest?(qualified||!demo?0:100*(1-streak/need())):state==='work'?100*(1-Math.max(0,goal)/wait):0;
+ txt('profile',demo?'20 秒一轮，推迟 5 秒或 3 秒。活动由按钮模拟，不使用真实生理数据。':'45 分钟一轮，推迟 5 分钟或 3 分钟。休息后手动继续计时。');
  txt('kind',demo?'模拟演练':'日常计时');
- txt('guide',inRest?(qualified?'检测到持续活动。本人确认后才计入活动休息。':demo?'点下方按钮，模拟从座位起身活动。':m==null?'没有腕带数据，可手动结束休息。':'活动信号连续达到 30 秒后，由本人确认。'):state==='alert'?'先写下当前进度，下次回来就能继续。':state==='end'?'可导出本次任务与休息记录。':'计时与腕部活动分别记录，推迟提醒不会清零。');
+ txt('guide',inRest?(qualified?'检测到持续活动。本人确认后才计入活动休息。':demo?'点下方按钮，模拟从座位起身活动。':'准备好后，手动结束休息。'):state==='alert'?'先写下当前进度，下次回来就能继续。':state==='end'?'可导出本次任务与休息记录。':demo?'演练中的活动均为模拟数据。':'本地计时不采集活动数据。');
  txt('hint',({idle:'填入任务和进度，开始一轮计时。',work:sessionMemo?'接着做 · '+sessionMemo:'随时记录下一步。休息时会保留任务进度。',alert:'已推迟 '+ignored+' 次。可以继续片刻，也可以现在休息。',break:'已保留进度 · '+(sessionMemo||'未填写进度'),end:'已完成 '+pauses+' 次活动休息，另有 '+manual+' 次手动休息。'})[state]);
  show('move',demo&&inRest&&!qualified);$('move').disabled=m===true;txt('move',m?'正在模拟活动…':'模拟持续活动 5 秒');
  txt('main',({idle:'开始计时',work:'开始休息',alert:'开始休息',break:qualified?'确认休息，继续任务':'手动结束休息，继续任务',end:'新建一轮'})[state]);
  show('alt',state==='alert');txt('alt','稍后提醒 · '+(ignored?3:5)+(demo?' 秒':' 分'));show('end',running);
  txt('details',inRest?'手动休息单独记录，不计入已确认的活动休息。':'仅在本页计时。刷新会清空记录，切换模式前请先导出。');
- txt('active',fmt(work));txt('still',demo||online()||quiet>0?fmt(quiet):'—');txt('delay',snoozes);txt('done',pauses);
- txt('report',(demo?'演练数据':'本次会话')+'  ·  休息 '+fmt(totalRest)+'  ·  手动休息 '+manual+' 次  ·  腕部活动不能证明离座或休息质量。');
+ txt('active',fmt(work));txt('still',demo?fmt(quiet):'—');txt('delay',snoozes);txt('done',pauses);
+ txt('report',(demo?'演练数据':'本次会话')+'  ·  休息 '+fmt(totalRest)+'  ·  手动休息 '+manual+' 次  ·  仅供本次计时复盘。');
  $('export').disabled=!events.length;
 }
 $('main').onclick=()=>{tick();if(state==='idle'){if(!$('task').value.trim()){msg('请填入一个任务。');return}msg();record('开始 · '+$('task').value.trim());wait=goal=dur();phase('work')}
  else if(state==='end'){reset();$('task').value=$('memo').value='';$('task').focus()}
  else if(state==='break'){sessionMemo=$('memo').value.trim();qualified?pauses++:manual++;record((qualified?'确认活动休息':'手动休息')+' '+fmt(rest)+'，恢复原任务');ignored=0;simUntil=0;wait=goal=dur();phase('work')}
  else{sessionMemo=$('memo').value.trim();record('开始休息 · '+(sessionMemo||'无进度备注'));qualified=false;streak=rest=0;phase('break')}};
-$('alt').onclick=()=>{tick();if(state!=='alert')return;wait=goal=(ignored?3:5)*(demo?1:60);snoozes++;ignored++;record('推迟 '+fmt(goal)+'，保留累计低活动时间');phase('work')};
+$('alt').onclick=()=>{tick();if(state!=='alert')return;wait=goal=(ignored?3:5)*(demo?1:60);snoozes++;ignored++;record('推迟 '+fmt(goal)+'');phase('work')};
 $('end').onclick=()=>{tick();record(state==='break'?'结束，最后一段休息未确认':'结束任务');simUntil=0;phase('end')};
 $('move').onclick=()=>{tick();simUntil=now()+5.4;render()};
-function switchMode(d){if(demo===d)return;if(events.length&&!confirm('切换会清空本轮记录，确定继续？'))return;if(dev?.gatt.connected)dev.gatt.disconnect();demo=d;$('sim').classList.toggle('sel',d);$('real').classList.toggle('sel',!d);reset()}
+function switchMode(d){if(demo===d)return;if(events.length&&!confirm('切换会清空本轮记录，确定继续？'))return;demo=d;$('sim').classList.toggle('sel',d);$('real').classList.toggle('sel',!d);reset()}
 $('real').onclick=()=>switchMode(false);$('sim').onclick=()=>switchMode(true);
-$('export').onclick=()=>{tick();const data=[demo?'FocusBand 快速演练 · 模拟活动':'FocusBand 日常计时 · 仅蓝牙接收时记录腕部活动',new Date().toLocaleString(),$('task').value,$('memo').value,'任务计时 '+fmt(work)+' / 累计低活动 '+$('still').textContent+' / 推迟 '+snoozes+' 次 / 活动休息 '+pauses+' 次',$('report').textContent,'',...events].join('\r\n');let l=document.createElement('a');l.href=URL.createObjectURL(new Blob(['\ufeff',data],{type:'text/plain;charset=utf-8'}));l.download='FocusBand-'+(demo?'演练':'记录')+'-'+Date.now()+'.txt';l.click();setTimeout(()=>URL.revokeObjectURL(l.href),3000)};
-const uuid=i=>'a53a000'+i+'-1724-4d9a-9a66-5045fb100002';
-$('connect').onclick=async()=>{if(online()){dev.gatt.disconnect();return}if(!navigator.bluetooth||!isSecureContext){msg('请在支持蓝牙的 Windows Chrome 中使用 localhost 打开，或切换到快速演练。');return}
- connecting=true;msg();render();$('sim').disabled=true;
- try{let target=await navigator.bluetooth.requestDevice({filters:[{services:[uuid(1)]}]});if(demo)return;dev=target;
- dev.addEventListener('gattserverdisconnected',()=>{if(dev!==target)return;cmd=null;seen=-Infinity;motion=null;if(!demo)record('腕带断开，计时保留');render()},{once:true});
- let g=await dev.gatt.connect(), s=await g.getPrimaryService(uuid(1)), c=await s.getCharacteristic(uuid(2));cmd=await s.getCharacteristic(uuid(3));
- c.addEventListener('characteristicvaluechanged',e=>{if(dev!==target||demo)return;const v=new TextDecoder().decode(e.target.value).trim();motion=v==='M,1'?true:v==='M,0'?false:null;seen=now()});
- await c.startNotifications();record('已连接运动传感器接口');await send()
- }catch(e){if(dev?.gatt.connected)dev.gatt.disconnect();cmd=null;msg('未连接腕带（'+e.name+'）。可继续本地计时，请检查 BandLink 固件与浏览器授权。')}finally{connecting=false;render()}};
+$('export').onclick=()=>{tick();const data=[demo?'FocusLink 快速演练 · 模拟活动':'FocusLink 日常计时 · 本地计时',new Date().toLocaleString(),$('task').value,$('memo').value,'任务计时 '+fmt(work)+' / 累计低活动 '+$('still').textContent+' / 推迟 '+snoozes+' 次 / 活动休息 '+pauses+' 次',$('report').textContent,'',...events].join('\r\n');let l=document.createElement('a');l.href=URL.createObjectURL(new Blob(['\ufeff',data],{type:'text/plain;charset=utf-8'}));l.download='FocusLink-'+(demo?'演练':'记录')+'-'+Date.now()+'.txt';l.click();setTimeout(()=>URL.revokeObjectURL(l.href),3000)};
 reset();setInterval(tick,200)
 </script></body></html>

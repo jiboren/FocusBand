@@ -1,44 +1,9 @@
-// FocusBand BLE / onboard motion test. ESP32 Arduino 2.0.12, ESP32S3 Dev Module.
+// FocusLink standalone serial motion test. ESP32 Arduino 2.0.12, ESP32S3 Dev Module.
 // Waveshare ESP32-S3-Touch-LCD-1.28 Rev3. No display library or external sensor.
 // QMI8658 register definitions and scaling follow Waveshare's Arduino test demo:
 // https://docs.waveshare.com/ESP32-S3-Touch-LCD-1.28/Resources-And-Documents
 #include <Arduino.h>
 #include <Wire.h>
-#include <BLEDevice.h>
-#include <BLEServer.h>
-#include <BLE2902.h>
-
-static const char *SERVICE_ID = "a53a0001-1724-4d9a-9a66-5045fb100002";
-static const char *MOTION_ID  = "a53a0002-1724-4d9a-9a66-5045fb100002";
-static const char *COMMAND_ID = "a53a0003-1724-4d9a-9a66-5045fb100002";
-static BLECharacteristic *motion;
-static volatile bool connected = false;
-static volatile bool restartAdv = false;
-
-class LinkCallbacks : public BLEServerCallbacks {
-  void onConnect(BLEServer *) override {
-    connected = true;
-    Serial.println("BLE connected");
-  }
-  void onDisconnect(BLEServer *) override {
-    connected = false;
-    restartAdv = true;
-    Serial.println("BLE disconnected: remote status unavailable");
-  }
-};
-
-class CommandCallbacks : public BLECharacteristicCallbacks {
-  void onWrite(BLECharacteristic *c) override {
-    const std::string msg = c->getValue();
-    if (msg.size() != 1) return;
-    switch (msg[0]) {
-      case 'F': Serial.println("F focus/resume"); break;
-      case 'A': Serial.println("A reminder"); break;
-      case 'B': Serial.println("B break"); break;
-      case 'I': Serial.println("I idle"); break;
-    }
-  }
-};
 
 static uint8_t imu = 0;
 static bool readImu(uint8_t reg, uint8_t *out, uint8_t n) {
@@ -113,32 +78,12 @@ void setup() {
   Wire.begin(6, 7, 400000);
   Wire.setTimeOut(30);
   initImu();
-  BLEDevice::init("FocusBand");
-  BLEServer *server = BLEDevice::createServer();
-  server->setCallbacks(new LinkCallbacks());
-  BLEService *service = server->createService(SERVICE_ID);
-  motion = service->createCharacteristic(MOTION_ID,
-      BLECharacteristic::PROPERTY_READ | BLECharacteristic::PROPERTY_NOTIFY);
-  motion->addDescriptor(new BLE2902());
-  motion->setValue("M,?");
-  BLECharacteristic *command = service->createCharacteristic(
-      COMMAND_ID, BLECharacteristic::PROPERTY_WRITE);
-  command->setCallbacks(new CommandCallbacks());
-  service->start();
-  BLEAdvertising *adv = BLEDevice::getAdvertising();
-  adv->addServiceUUID(SERVICE_ID);
-  adv->setScanResponse(true);
-  BLEDevice::startAdvertising();
-  Serial.println("FocusBand ready");
+  Serial.println("MotionCheck ready");
 }
 
 void loop() {
   static uint32_t sampleAt = 0, reportAt = 0, retryAt = 0;
   uint32_t now = millis();
-  if (restartAdv) {
-    restartAdv = false;
-    if (!connected) BLEDevice::startAdvertising();
-  }
   if (!imu && now - retryAt >= 3000) {
     retryAt = now;
     initImu();
@@ -156,8 +101,6 @@ void loop() {
     reportAt = now;
     const char *msg = (!imu || samples < 15) ? "M,?" :
                       (moving * 5 >= samples ? "M,1" : "M,0");
-    motion->setValue(msg);
-    if (connected) motion->notify();
     Serial.println(msg);
     samples = moving = 0;
   }
